@@ -173,6 +173,18 @@
       color: var(--text-muted);
     }
 
+    .custom-entry-row {
+      display: none;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .custom-entry-row.visible {
+      display: flex;
+    }
+    .custom-entry-row input {
+      flex: 1;
+    }
+
     /* Mode Segmented Control (Text vs QR) */
     .mode-switch {
       display: grid;
@@ -668,7 +680,7 @@
           <span class="dot" id="syncDot"></span>
           <span id="syncText">Local</span>
         </span>
-        <span class="pill-meta" id="versionBadge">v3.1</span>
+        <span class="pill-meta" id="versionBadge">v3.2</span>
       </div>
     </div>
 
@@ -687,6 +699,7 @@
             <option value="HQ">HQ</option>
             <option value="Eccles">Eccles</option>
             <option value="Shop">Shop</option>
+            <option value="__custom__">+ Custom Location...</option>
           </select>
         </div>
 
@@ -698,8 +711,19 @@
             <option value="Available">Available</option>
             <option value="Maintenance">Maintenance</option>
             <option value="Inventory Audit">Inventory Audit</option>
+            <option value="__custom__">+ Custom Status...</option>
           </select>
         </div>
+      </div>
+
+      <div class="custom-entry-row" id="customLocationRow">
+        <input type="text" id="customLocationInput" placeholder="Enter new location name...">
+        <button type="button" class="btn-secondary" id="saveLocationBtn">Add Location</button>
+      </div>
+
+      <div class="custom-entry-row" id="customStatusRow">
+        <input type="text" id="customStatusInput" placeholder="Enter new status...">
+        <button type="button" class="btn-secondary" id="saveStatusBtn">Add Status</button>
       </div>
 
       <!-- Text vs QR Mode Toggle -->
@@ -823,7 +847,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.1";
+    const APP_VERSION = "v3.2";
     // Optional: Paste your deployed Apps Script /exec URL here so all users auto-sync automatically
     const DEFAULT_APPS_SCRIPT_URL = "";
 
@@ -831,6 +855,10 @@
     const STORAGE_KEY_USER = "qr_logger_last_user";
     const STORAGE_KEY_SOUND = "qr_logger_sound_on";
     const STORAGE_KEY_MODE = "qr_logger_scan_mode";
+    const STORAGE_KEY_CUSTOM_LOCS = "qr_logger_custom_locs";
+    const STORAGE_KEY_LAST_LOC = "qr_logger_last_loc";
+    const STORAGE_KEY_CUSTOM_STATUSES = "qr_logger_custom_statuses";
+    const STORAGE_KEY_LAST_STATUS = "qr_logger_last_status";
 
     // Cooldown on the exact same code while allowing 0ms instant scans of different items
     const SAME_CODE_COOLDOWN_MS = 3500;
@@ -901,16 +929,20 @@
     function playScanBeep() {
       if (!soundEnabled || !audioCtx) return;
       try {
+        const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.13, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+        // Triangle wave + sustained envelope projects much louder and clearer on mobile speakers
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1046.5, now);         // C6
+        osc.frequency.setValueAtTime(1396.9, now + 0.055); // F6 rising confirmation tone
+        gain.gain.setValueAtTime(0.55, now);
+        gain.gain.setValueAtTime(0.55, now + 0.115);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.175);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.095);
+        osc.start(now);
+        osc.stop(now + 0.18);
       } catch (e) {}
     }
 
@@ -1433,6 +1465,41 @@
       btn.classList.remove('active');
     }
 
+    function ensureSelectOption(selectEl, val) {
+      if (!val || val === '__custom__') return;
+      const exists = Array.from(selectEl.options).some(o => o.value === val);
+      if (!exists) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = val;
+        const customOpt = selectEl.querySelector('option[value="__custom__"]');
+        selectEl.insertBefore(opt, customOpt);
+      }
+      selectEl.value = val;
+    }
+
+    function resolveSelectWithCustom(selectId, inputId, rowId, customListKey, lastValKey, fallbackVal) {
+      const selectEl = document.getElementById(selectId);
+      if (selectEl.value !== '__custom__') {
+        return selectEl.value;
+      }
+      const inputEl = document.getElementById(inputId);
+      const customVal = inputEl.value.trim();
+      if (!customVal) return fallbackVal;
+
+      let list = [];
+      try { list = JSON.parse(safeGet(customListKey) || '[]'); } catch (e) {}
+      if (!list.includes(customVal)) {
+        list.push(customVal);
+        safeSet(customListKey, JSON.stringify(list));
+      }
+      ensureSelectOption(selectEl, customVal);
+      safeSet(lastValKey, customVal);
+      inputEl.value = '';
+      document.getElementById(rowId).classList.remove('visible');
+      return customVal;
+    }
+
     async function recordScan(rawDeviceId) {
       const input = document.getElementById('deviceId');
       const deviceId = (rawDeviceId !== undefined ? rawDeviceId : input.value).trim();
@@ -1444,11 +1511,20 @@
       const user = document.getElementById('userInput').value.trim() || 'Unassigned';
       if (user !== 'Unassigned') safeSet(STORAGE_KEY_USER, user);
 
+      const locationVal = resolveSelectWithCustom(
+        'location', 'customLocationInput', 'customLocationRow',
+        STORAGE_KEY_CUSTOM_LOCS, STORAGE_KEY_LAST_LOC, 'Base'
+      );
+      const statusVal = resolveSelectWithCustom(
+        'itemStatus', 'customStatusInput', 'customStatusRow',
+        STORAGE_KEY_CUSTOM_STATUSES, STORAGE_KEY_LAST_STATUS, 'Checked Out'
+      );
+
       const entry = {
         deviceId: deviceId,
         user: user,
-        location: document.getElementById('location').value,
-        status: document.getElementById('itemStatus').value,
+        location: locationVal,
+        status: statusVal,
         lastScanned: new Date().toISOString(),
         synced: false
       };
@@ -1599,6 +1675,53 @@
       const savedUser = safeGet(STORAGE_KEY_USER);
       if (savedUser) userInput.value = savedUser;
       userInput.addEventListener('input', () => safeSet(STORAGE_KEY_USER, userInput.value.trim()));
+
+      // Wire customizable dropdowns for Location and Status
+      function bindCustomDropdown(selectId, rowId, inputId, btnId, listKey, lastKey) {
+        const selectEl = document.getElementById(selectId);
+        const rowEl = document.getElementById(rowId);
+        const inputEl = document.getElementById(inputId);
+
+        let customList = [];
+        try { customList = JSON.parse(safeGet(listKey) || '[]'); } catch (e) {}
+        customList.forEach(val => ensureSelectOption(selectEl, val));
+
+        const lastVal = safeGet(lastKey);
+        if (lastVal) ensureSelectOption(selectEl, lastVal);
+
+        selectEl.addEventListener('change', () => {
+          if (selectEl.value === '__custom__') {
+            rowEl.classList.add('visible');
+            inputEl.focus();
+          } else {
+            rowEl.classList.remove('visible');
+            safeSet(lastKey, selectEl.value);
+          }
+        });
+
+        function commitCustom() {
+          const val = inputEl.value.trim();
+          if (!val) return;
+          let list = [];
+          try { list = JSON.parse(safeGet(listKey) || '[]'); } catch (e) {}
+          if (!list.includes(val)) {
+            list.push(val);
+            safeSet(listKey, JSON.stringify(list));
+          }
+          ensureSelectOption(selectEl, val);
+          safeSet(lastKey, val);
+          inputEl.value = '';
+          rowEl.classList.remove('visible');
+        }
+
+        document.getElementById(btnId).addEventListener('click', commitCustom);
+        inputEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') commitCustom();
+        });
+      }
+
+      bindCustomDropdown('location', 'customLocationRow', 'customLocationInput', 'saveLocationBtn', STORAGE_KEY_CUSTOM_LOCS, STORAGE_KEY_LAST_LOC);
+      bindCustomDropdown('itemStatus', 'customStatusRow', 'customStatusInput', 'saveStatusBtn', STORAGE_KEY_CUSTOM_STATUSES, STORAGE_KEY_LAST_STATUS);
 
       soundEnabled = safeGet(STORAGE_KEY_SOUND) !== 'false';
       renderSoundButton();
