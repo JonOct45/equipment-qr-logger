@@ -1,6 +1,6 @@
-# Equipment QR Scanner
+# Equipment Text & QR Scanner
 
-Live mobile QR scanner for tracking equipment across locations (`Base`, `HQ`, `Eccles`, `Shop`) and syncing directly to Google Sheets.
+Live mobile scanner for reading **printed `L######` / `R######` equipment IDs** (e.g. `R300485`, `L301845`) as well as **QR codes**, tracking items across locations (`Base`, `HQ`, `Eccles`, `Shop`), and syncing directly to Google Sheets.
 
 👉 **Open Live App:** **[https://jonoct45.github.io/equipment-qr-logger/](https://jonoct45.github.io/equipment-qr-logger/)**
 
@@ -14,17 +14,17 @@ Live mobile QR scanner for tracking equipment across locations (`Base`, `HQ`, `E
    * **User:** Type or select your name (saved automatically on your phone).
    * **Location:** Pick `Base`, `HQ`, `Eccles`, or `Shop`.
    * **Status:** Pick `Checked Out`, `Checked In`, `Available`, or `Maintenance`.
-3. **Scan equipment:**
-   * Tap **📷 Scan QR Code** and tap **Allow** when asked for camera permission.
-   * Point your camera at the QR code — your phone will vibrate and immediately log the item into the **Scanned Sheet** table below.
-   * *(If a QR label is unreadable, type the ID into **Or type Device ID...** and tap **Add**.)*
+3. **Scan equipment (Printed `L/R######` Text or QR Codes):**
+   * Tap **Start Continuous Scan** and tap **Allow** when asked for camera permission.
+   * Align the printed **`R######` or `L######`** label (or a QR code) inside the aiming window — the camera stays open so you can scan item after item continuously (flashing green + beeping on each hit).
+   * *(If a label is damaged, type the ID into **Or enter ID manually...** and tap **Log Item**.)*
 
 ### Spreadsheet Columns
 Every scan stores these 5 columns (re-scanning an existing `Device ID` updates its row with the new location, status, and timestamp):
 
 | Device ID | User | Location | Status | Last Scanned |
 | :--- | :--- | :--- | :--- | :--- |
-| `EQ-1042` | `Alex Rivera` | `Shop` | `Checked In` | `12/17/26, 7:45 AM` |
+| `R300485` | `Alex Rivera` | `Shop` | `Checked In` | `12/17/26, 7:45 AM` |
 
 ---
 

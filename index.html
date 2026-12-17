@@ -4,8 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#0b0f17">
-  <title>Equipment Tracker • QR Scanner</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <title>Equipment Tracker • Text &amp; QR Scanner</title>
+  <!-- Tesseract.js v5 for in-browser OCR + jsQR for instant QR decoding -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     :root {
       --bg-base: #0b0f17;
@@ -47,7 +49,7 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 14px;
-      padding: 2px 2px;
+      padding: 2px;
     }
     .brand {
       display: flex;
@@ -202,7 +204,7 @@
       box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
     }
 
-    .sound-btn {
+    .icon-toggle-btn {
       padding: 0 13px;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -214,32 +216,104 @@
       justify-content: center;
       transition: all 0.15s;
     }
-    .sound-btn.on {
+    .icon-toggle-btn.on {
       color: #60a5fa;
       border-color: rgba(59, 130, 246, 0.4);
       background: rgba(59, 130, 246, 0.12);
     }
 
+    /* Custom HD Camera Stage with Horizontal Text Reticle */
     .scanner-wrap {
       display: none;
       margin-top: 12px;
-      position: relative;
     }
     .scanner-wrap.open {
       display: block;
     }
-    #reader {
+
+    .video-stage {
+      position: relative;
       width: 100%;
-      border-radius: 11px;
+      height: 220px;
+      border-radius: 12px;
       overflow: hidden;
       border: 2px solid var(--border);
-      background: #000;
+      background: #05070b;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
-    #reader.scan-hit {
+    .video-stage.scan-hit {
       border-color: #10b981;
       box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35);
     }
+    .video-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Darkened outer mask around target window */
+    .reticle-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .reticle-box {
+      width: 78%;
+      height: 36%;
+      border-radius: 10px;
+      box-shadow: 0 0 0 999px rgba(8, 12, 20, 0.58);
+      border: 2px solid rgba(96, 165, 250, 0.85);
+      position: relative;
+      transition: border-color 0.15s;
+    }
+    .video-stage.scan-hit .reticle-box {
+      border-color: #34d399;
+    }
+    .reticle-hint {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: auto;
+    }
+    .hint-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .cam-tools {
+      display: flex;
+      gap: 6px;
+    }
+    .cam-tool-btn {
+      font-size: 11px;
+      font-weight: 700;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .cam-tool-btn.active {
+      background: rgba(245, 158, 11, 0.28);
+      border-color: #fbbf24;
+      color: #fde68a;
+    }
+
     .live-hud {
       margin-top: 8px;
       padding: 8px 12px;
@@ -252,11 +326,23 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
     .live-hud.idle {
       background: var(--bg-input);
       border-color: var(--border);
       color: var(--text-secondary);
+    }
+    .candidate-btn {
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(96, 165, 250, 0.5);
+      color: #93c5fd;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      cursor: pointer;
     }
 
     /* Manual Entry Row */
@@ -361,7 +447,7 @@
       color: #34d399;
     }
 
-    /* Data Table */
+    /* Data Table (Single-Line Fit without Horizontal Scroll) */
     .table-wrap {
       overflow-x: hidden;
       border: 1px solid var(--border);
@@ -397,7 +483,6 @@
       color: var(--text-primary);
       vertical-align: middle;
     }
-    /* Proportional single-line column widths so nothing scrolls horizontally or scrunches */
     th:nth-child(1), td:nth-child(1) { width: 25%; }
     th:nth-child(2), td:nth-child(2) { width: 20%; }
     th:nth-child(3), td:nth-child(3) { width: 14%; }
@@ -414,6 +499,7 @@
       .status-badge { font-size: 10.5px; padding: 2px 6px; }
       .time-cell { font-size: 11px; }
     }
+
     tr:last-child td {
       border-bottom: none;
     }
@@ -527,15 +613,13 @@
       <div class="brand">
         <div class="brand-icon">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-            <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2M19 14v2"></path>
+            <path d="M4 7V4h3M17 4h3v3M4 17v3h3M17 20h3v-3"></path>
+            <path d="M7 12h10"></path>
           </svg>
         </div>
         <div class="brand-text">
           <h1>Equipment Tracker</h1>
-          <span>Continuous QR Asset Logger</span>
+          <span>Live L/R###### Text &amp; QR Scanner</span>
         </div>
       </div>
 
@@ -544,7 +628,7 @@
           <span class="dot" id="syncDot"></span>
           <span id="syncText">Local</span>
         </span>
-        <span class="pill-meta" id="versionBadge">v2.8</span>
+        <span class="pill-meta" id="versionBadge">v3.0</span>
       </div>
     </div>
 
@@ -587,7 +671,7 @@
           <span id="scanBtnLabel">Start Continuous Scan</span>
         </button>
 
-        <button type="button" class="sound-btn on" id="soundToggleBtn" title="Toggle scan beep">
+        <button type="button" class="icon-toggle-btn on" id="soundToggleBtn" title="Toggle scan beep">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" id="soundIcon">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -596,16 +680,30 @@
         </button>
       </div>
 
+      <!-- HD Video + Text Aiming Window -->
       <div class="scanner-wrap" id="scannerWrap">
-        <div id="reader"></div>
+        <div class="video-stage" id="videoStage">
+          <video id="cameraVideo" playsinline autoplay muted></video>
+          <div class="reticle-overlay">
+            <div class="reticle-hint">
+              <span class="hint-pill" id="ocrEngineBadge">Align R###### / L###### or QR</span>
+              <div class="cam-tools">
+                <button type="button" class="cam-tool-btn" id="zoomBtn" style="display:none;">2x</button>
+                <button type="button" class="cam-tool-btn" id="torchBtn" style="display:none;">Light</button>
+              </div>
+            </div>
+            <div class="reticle-box" id="reticleBox"></div>
+          </div>
+        </div>
+
         <div class="live-hud idle" id="liveHud">
-          <span id="hudText">Ready — point at QR codes continuously</span>
-          <span id="sessionCount">0 scanned</span>
+          <span id="hudText">Point box at L/R + 6 digits (e.g. R300485)</span>
+          <span id="hudRight">0 scanned</span>
         </div>
       </div>
 
       <div class="manual-row">
-        <input type="text" id="deviceId" placeholder="Or enter Device ID manually...">
+        <input type="text" id="deviceId" placeholder="Or enter ID manually (e.g. R300485)...">
         <button type="button" class="btn-secondary" id="submitBtn">Log Item</button>
       </div>
 
@@ -664,7 +762,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v2.8";
+    const APP_VERSION = "v3.0";
     // Optional: Paste your deployed Apps Script /exec URL here so all users auto-sync automatically
     const DEFAULT_APPS_SCRIPT_URL = "";
 
@@ -672,18 +770,51 @@
     const STORAGE_KEY_USER = "qr_logger_last_user";
     const STORAGE_KEY_SOUND = "qr_logger_sound_on";
 
-    // Prevent holding the camera over the exact same sticker from double-firing,
-    // while allowing 0ms instant switching between different items
-    const SAME_CODE_COOLDOWN_MS = 3000;
+    // Cooldown on the exact same code while allowing 0ms instant scans of different items
+    const SAME_CODE_COOLDOWN_MS = 3500;
 
-    let html5QrCode = null;
+    let mediaStream = null;
+    let videoTrack = null;
     let isScanning = false;
     let scanRows = [];
+
+    // OCR & QR state
+    let ocrWorker = null;
+    let ocrWorkerPromise = null;
+    let ocrBusy = false;
+    let qrTimer = null;
+    let ocrLoopActive = false;
+    let frameCounter = 0;
+
+    // Anti-blur consensus state for printed text
+    let pendingCandidate = "";
+    let pendingCandidateAt = 0;
+
     let lastScannedCode = "";
     let lastScannedAt = 0;
     let sessionScans = 0;
+
+    // Camera hardware extras
+    let torchOn = false;
+    let zoomedIn = false;
+
+    // Sound state
     let soundEnabled = true;
     let audioCtx = null;
+
+    // Offscreen canvases reused across frames
+    const ocrCanvas = document.createElement('canvas');
+    const ocrCtx = ocrCanvas.getContext('2d', { willReadFrequently: true });
+    const qrCanvas = document.createElement('canvas');
+    const qrCtx = qrCanvas.getContext('2d', { willReadFrequently: true });
+    let nativeBarcodeDetector = null;
+    if ('BarcodeDetector' in window) {
+      try {
+        nativeBarcodeDetector = new BarcodeDetector({
+          formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'upc_a']
+        });
+      } catch (e) {}
+    }
 
     function safeGet(key) {
       try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -710,8 +841,8 @@
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime); // Crisp C6 tone
-        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.13, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -739,7 +870,6 @@
       }
     }
 
-    // Full timestamp for Copy Sheet / CSV / Google Sheets
     function formatFullTime(iso) {
       const d = iso ? new Date(iso) : new Date();
       if (isNaN(d.getTime())) return String(iso);
@@ -753,13 +883,11 @@
       });
     }
 
-    // Compact timestamp on-screen so rows fit cleanly on one line without scrolling
     function formatCompactTime(iso) {
       const d = iso ? new Date(iso) : new Date();
       if (isNaN(d.getTime())) return String(iso);
       const now = new Date();
-      const sameDay = d.toDateString() === now.toDateString();
-      if (sameDay) {
+      if (d.toDateString() === now.toDateString()) {
         return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       }
       return (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
@@ -824,29 +952,299 @@
       safeSet(STORAGE_KEY_ROWS, JSON.stringify(scanRows.slice(0, 500)));
     }
 
-    function flashScannerHit(code) {
-      const readerEl = document.getElementById('reader');
-      const hud = document.getElementById('liveHud');
-      const hudText = document.getElementById('hudText');
-      const sessionEl = document.getElementById('sessionCount');
+    // Pre-warm Tesseract OCR worker in background so scanning starts immediately
+    function ensureOcrWorker() {
+      if (ocrWorker) return Promise.resolve(ocrWorker);
+      if (ocrWorkerPromise) return ocrWorkerPromise;
+      if (typeof Tesseract === 'undefined') {
+        return Promise.reject(new Error('OCR library not loaded'));
+      }
+
+      const badge = document.getElementById('ocrEngineBadge');
+      if (badge) badge.innerText = 'Loading Text OCR...';
+
+      ocrWorkerPromise = (async () => {
+        const worker = await Tesseract.createWorker('eng');
+        await worker.setParameters({
+          tessedit_char_whitelist: 'LR0123456789 -',
+          tessedit_pageseg_mode: '6'
+        });
+        ocrWorker = worker;
+        if (badge) badge.innerText = 'Align R###### / L###### or QR';
+        return worker;
+      })().catch(err => {
+        ocrWorkerPromise = null;
+        if (badge) badge.innerText = 'QR Ready (OCR load error)';
+        throw err;
+      });
+
+      return ocrWorkerPromise;
+    }
+
+    // Extract strict [L or R] + [6 digits], e.g. R300485 or L301845
+    function extractLRCode(rawText) {
+      if (!rawText) return null;
+      const cleaned = rawText.toUpperCase().replace(/[\r\n]+/g, ' ');
+
+      // 1. Exact L/R + optional space/dash + 6 digits (must not be followed by a 7th digit)
+      const strictRegex = /(?:^|[^A-Z0-9])([LR])[ -]?(\d{6})(?=$|[^0-9])/g;
+      let m = strictRegex.exec(cleaned);
+      if (m) return m[1] + m[2];
+
+      // 2. Fallback: repair common OCR digit lookalikes in the 6-digit portion only
+      const looseRegex = /(?:^|[^A-Z0-9])([LR])[ -]?([0-9OISBZG]{6})(?=$|[^0-9OISBZG])/g;
+      m = looseRegex.exec(cleaned);
+      if (m) {
+        const digits = m[2]
+          .replace(/O/g, '0')
+          .replace(/I/g, '1')
+          .replace(/S/g, '5')
+          .replace(/B/g, '8')
+          .replace(/Z/g, '2')
+          .replace(/G/g, '6');
+        if (/^\d{6}$/.test(digits)) return m[1] + digits;
+      }
+      return null;
+    }
+
+    function acceptScannedCode(code, sourceLabel) {
+      const now = Date.now();
+      if (code === lastScannedCode && (now - lastScannedAt) < SAME_CODE_COOLDOWN_MS) {
+        return;
+      }
+      lastScannedCode = code;
+      lastScannedAt = now;
+      pendingCandidate = "";
+
+      if (navigator.vibrate) navigator.vibrate(75);
+      playScanBeep();
 
       sessionScans++;
-      hud.classList.remove('idle');
-      hudText.innerText = '✓ Scanned: ' + code;
-      sessionEl.innerText = sessionScans + ' scanned';
+      const stage = document.getElementById('videoStage');
+      const hud = document.getElementById('liveHud');
+      const hudText = document.getElementById('hudText');
+      const hudRight = document.getElementById('hudRight');
 
-      readerEl.classList.add('scan-hit');
-      setTimeout(() => readerEl.classList.remove('scan-hit'), 350);
+      hud.classList.remove('idle');
+      hudText.innerText = '✓ ' + code + (sourceLabel ? ' (' + sourceLabel + ')' : '');
+      hudRight.innerHTML = '';
+      hudRight.innerText = sessionScans + ' scanned';
+
+      stage.classList.add('scan-hit');
+      setTimeout(() => stage.classList.remove('scan-hit'), 380);
+
+      recordScan(code);
+    }
+
+    function showPendingCandidate(code) {
+      const now = Date.now();
+      if (code === lastScannedCode && (now - lastScannedAt) < SAME_CODE_COOLDOWN_MS) return;
+      const hudText = document.getElementById('hudText');
+      const hudRight = document.getElementById('hudRight');
+      hudText.innerText = 'Confirming ' + code + '...';
+      hudRight.innerHTML = '';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'candidate-btn';
+      btn.innerText = '+ Log ' + code;
+      btn.addEventListener('click', () => acceptScannedCode(code, 'Text'));
+      hudRight.appendChild(btn);
+    }
+
+    // Compute exact video pixel coordinates matching the on-screen reticle box (object-fit: cover)
+    function getReticleVideoCrop(video) {
+      const stage = document.getElementById('videoStage');
+      const box = document.getElementById('reticleBox');
+      const vidW = video.videoWidth;
+      const vidH = video.videoHeight;
+      const stageRect = stage.getBoundingClientRect();
+      const boxRect = box.getBoundingClientRect();
+
+      if (!vidW || !vidH || !stageRect.width || !stageRect.height) return null;
+
+      const scale = Math.max(stageRect.width / vidW, stageRect.height / vidH);
+      const dispW = vidW * scale;
+      const dispH = vidH * scale;
+      const offsetX = (dispW - stageRect.width) / 2;
+      const offsetY = (dispH - stageRect.height) / 2;
+
+      const relLeft = boxRect.left - stageRect.left;
+      const relTop = boxRect.top - stageRect.top;
+
+      const sx = Math.max(0, (relLeft + offsetX) / scale);
+      const sy = Math.max(0, (relTop + offsetY) / scale);
+      const sw = Math.min(vidW - sx, boxRect.width / scale);
+      const sh = Math.min(vidH - sy, boxRect.height / scale);
+
+      return { sx, sy, sw, sh };
+    }
+
+    // Crop aiming window, add white quiet margin, auto-level contrast & handle dark/light labels
+    function prepareOcrCanvas(video, forceInvert) {
+      const crop = getReticleVideoCrop(video);
+      if (!crop || crop.sw < 20 || crop.sh < 10) return false;
+
+      const targetW = 540;
+      const targetH = Math.max(60, Math.round(targetW * (crop.sh / crop.sw)));
+      const pad = 16;
+
+      ocrCanvas.width = targetW + pad * 2;
+      ocrCanvas.height = targetH + pad * 2;
+
+      ocrCtx.fillStyle = '#ffffff';
+      ocrCtx.fillRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+      ocrCtx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, pad, pad, targetW, targetH);
+
+      const imgData = ocrCtx.getImageData(pad, pad, targetW, targetH);
+      const data = imgData.data;
+      const pixelCount = targetW * targetH;
+      const hist = new Uint32Array(256);
+
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = (77 * data[i] + 150 * data[i + 1] + 29 * data[i + 2]) >> 8;
+        data[i] = lum;
+        hist[lum]++;
+      }
+
+      // Find 5th, 50th (median), and 95th percentile luminance
+      let acc = 0;
+      let p5 = 0, p50 = 128, p95 = 255;
+      const t5 = pixelCount * 0.05;
+      const t50 = pixelCount * 0.50;
+      const t95 = pixelCount * 0.95;
+
+      for (let v = 0; v < 256; v++) {
+        const prev = acc;
+        acc += hist[v];
+        if (prev < t5 && acc >= t5) p5 = v;
+        if (prev < t50 && acc >= t50) p50 = v;
+        if (prev < t95 && acc >= t95) { p95 = v; break; }
+      }
+
+      // Auto-invert if background is dark (e.g. white serial number printed on black casing)
+      const shouldInvert = forceInvert ? (p50 >= 110) : (p50 < 110);
+      const range = Math.max(25, p95 - p5);
+
+      for (let i = 0; i < data.length; i += 4) {
+        let norm = ((data[i] - p5) * 255) / range;
+        if (norm < 0) norm = 0;
+        else if (norm > 255) norm = 255;
+        if (shouldInvert) norm = 255 - norm;
+
+        // Crisp S-curve boost so characters separate cleanly from background texture
+        const u = norm / 255;
+        const boosted = Math.round(255 * (u * u * (3 - 2 * u)));
+        data[i] = boosted;
+        data[i + 1] = boosted;
+        data[i + 2] = boosted;
+      }
+
+      ocrCtx.putImageData(imgData, pad, pad);
+      return true;
+    }
+
+    async function runOcrLoop() {
+      const video = document.getElementById('cameraVideo');
+      while (ocrLoopActive && isScanning) {
+        if (video.readyState >= 2 && video.videoWidth > 0 && !ocrBusy) {
+          ocrBusy = true;
+          try {
+            const worker = await ensureOcrWorker();
+            if (!ocrLoopActive || !isScanning) break;
+
+            frameCounter++;
+            const forceAltPolarity = (frameCounter % 4 === 0);
+            if (prepareOcrCanvas(video, forceAltPolarity)) {
+              const { data } = await worker.recognize(ocrCanvas);
+              if (!ocrLoopActive || !isScanning) break;
+
+              const code = extractLRCode(data.text);
+              if (code) {
+                const now = Date.now();
+                // Lock immediately if confidence is very high OR confirmed across 2 frames within 2.5s
+                if (data.confidence >= 86 || (pendingCandidate === code && (now - pendingCandidateAt) < 2500)) {
+                  acceptScannedCode(code, 'Text');
+                } else {
+                  pendingCandidate = code;
+                  pendingCandidateAt = now;
+                  showPendingCandidate(code);
+                }
+              }
+            }
+          } catch (e) {
+            // Continue next frame quietly
+          } finally {
+            ocrBusy = false;
+          }
+        }
+        await new Promise(r => setTimeout(r, 70));
+      }
+    }
+
+    async function runFastQrCheck() {
+      if (!isScanning) return;
+      const video = document.getElementById('cameraVideo');
+      if (video.readyState < 2 || !video.videoWidth) return;
+
+      // 1. Hardware BarcodeDetector (QR + 1D barcodes where browser supports it)
+      if (nativeBarcodeDetector) {
+        try {
+          const codes = await nativeBarcodeDetector.detect(video);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            acceptScannedCode(codes[0].rawValue.trim(), 'Code');
+            return;
+          }
+        } catch (e) {}
+      }
+
+      // 2. Universal jsQR pass (works on iOS Safari & all browsers)
+      if (typeof jsQR !== 'undefined') {
+        const w = 360;
+        const h = Math.round(w * (video.videoHeight / video.videoWidth));
+        if (h > 0) {
+          qrCanvas.width = w;
+          qrCanvas.height = h;
+          qrCtx.drawImage(video, 0, 0, w, h);
+          const img = qrCtx.getImageData(0, 0, w, h);
+          const qr = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+          if (qr && qr.data && qr.data.trim()) {
+            acceptScannedCode(qr.data.trim(), 'QR');
+          }
+        }
+      }
+    }
+
+    function setupCameraHardwareButtons(track) {
+      const torchBtn = document.getElementById('torchBtn');
+      const zoomBtn = document.getElementById('zoomBtn');
+      torchBtn.style.display = 'none';
+      zoomBtn.style.display = 'none';
+      torchBtn.classList.remove('active');
+      zoomBtn.classList.remove('active');
+      torchOn = false;
+      zoomedIn = false;
+
+      if (!track || typeof track.getCapabilities !== 'function') return;
+      try {
+        const caps = track.getCapabilities();
+        if (caps.torch) {
+          torchBtn.style.display = 'inline-block';
+        }
+        if (caps.zoom && caps.zoom.max >= 1.8) {
+          zoomBtn.style.display = 'inline-block';
+        }
+      } catch (e) {}
     }
 
     async function toggleScanner() {
       const wrap = document.getElementById('scannerWrap');
       const btn = document.getElementById('toggleScanBtn');
       const label = document.getElementById('scanBtnLabel');
+      const video = document.getElementById('cameraVideo');
       showMessage('');
 
       if (isScanning) {
-        await stopScanner();
+        stopScanner();
         return;
       }
 
@@ -860,88 +1258,66 @@
         return;
       }
 
-      if (typeof Html5Qrcode === 'undefined') {
-        showMessage('Scanner library failed to load.', true);
-        return;
-      }
-
-      // Unlock Web Audio on user tap so iOS Safari allows scan beeps
       initAudio();
+      ensureOcrWorker().catch(() => {});
 
       sessionScans = 0;
       lastScannedCode = "";
       lastScannedAt = 0;
+      pendingCandidate = "";
       document.getElementById('liveHud').className = 'live-hud idle';
-      document.getElementById('hudText').innerText = 'Ready — point at QR codes continuously';
-      document.getElementById('sessionCount').innerText = '0 scanned';
+      document.getElementById('hudText').innerText = 'Point box at L/R + 6 digits (e.g. R300485)';
+      document.getElementById('hudRight').innerText = '0 scanned';
 
       wrap.classList.add('open');
       label.innerText = 'Done Scanning (Close Camera)';
       btn.classList.add('active');
 
       try {
-        // Support QR codes + standard alphanumeric serial barcodes (Code 128 / Code 39 / UPC / EAN)
-        const scannerConfig = {
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true }
-        };
-        if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
-          scannerConfig.formatsToSupport = [
-            Html5QrcodeSupportedFormats.QR_CODE,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.UPC_A
-          ];
-        }
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          }
+        });
 
-        html5QrCode = new Html5Qrcode('reader', scannerConfig);
+        video.srcObject = mediaStream;
+        await video.play();
 
-        await html5QrCode.start(
-          { facingMode: 'environment' },
-          { fps: 20, qrbox: { width: 230, height: 230 } },
-          (decodedText) => {
-            const code = decodedText.trim();
-            if (!code) return;
+        videoTrack = mediaStream.getVideoTracks()[0] || null;
+        setupCameraHardwareButtons(videoTrack);
 
-            const now = Date.now();
-            if (code === lastScannedCode && (now - lastScannedAt) < SAME_CODE_COOLDOWN_MS) {
-              return; // Ignore duplicate frames while camera is still pointed at the same item
-            }
-            lastScannedCode = code;
-            lastScannedAt = now;
-
-            if (navigator.vibrate) navigator.vibrate(70);
-            playScanBeep();
-            flashScannerHit(code);
-            recordScan(code);
-          },
-          () => {}
-        );
         isScanning = true;
+        ocrLoopActive = true;
+        runOcrLoop();
+        qrTimer = setInterval(runFastQrCheck, 160);
       } catch (err) {
         showMessage('Camera error: ' + err, true);
-        wrap.classList.remove('open');
-        label.innerText = 'Start Continuous Scan';
-        btn.classList.remove('active');
-        isScanning = false;
+        stopScanner();
       }
     }
 
-    async function stopScanner() {
-      const instance = html5QrCode;
-      const wasScanning = isScanning;
+    function stopScanner() {
       isScanning = false;
+      ocrLoopActive = false;
+      if (qrTimer) {
+        clearInterval(qrTimer);
+        qrTimer = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      videoTrack = null;
+      const video = document.getElementById('cameraVideo');
+      video.srcObject = null;
+
       document.getElementById('scannerWrap').classList.remove('open');
       const btn = document.getElementById('toggleScanBtn');
       document.getElementById('scanBtnLabel').innerText = 'Start Continuous Scan';
       btn.classList.remove('active');
-
-      if (instance && wasScanning) {
-        try {
-          await instance.stop();
-          instance.clear();
-        } catch (e) {}
-      }
     }
 
     async function recordScan(rawDeviceId) {
@@ -1096,6 +1472,9 @@
     (function init() {
       document.getElementById('versionBadge').innerText = APP_VERSION;
 
+      // Start warming OCR engine right away in the background
+      setTimeout(() => ensureOcrWorker().catch(() => {}), 300);
+
       const userInput = document.getElementById('userInput');
       const savedUser = safeGet(STORAGE_KEY_USER);
       if (savedUser) userInput.value = savedUser;
@@ -1111,6 +1490,26 @@
           initAudio();
           playScanBeep();
         }
+      });
+
+      document.getElementById('torchBtn').addEventListener('click', async () => {
+        if (!videoTrack) return;
+        torchOn = !torchOn;
+        try {
+          await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+          document.getElementById('torchBtn').classList.toggle('active', torchOn);
+        } catch (e) { torchOn = false; }
+      });
+
+      document.getElementById('zoomBtn').addEventListener('click', async () => {
+        if (!videoTrack) return;
+        zoomedIn = !zoomedIn;
+        try {
+          const caps = videoTrack.getCapabilities();
+          const targetZoom = zoomedIn ? Math.min(2.0, caps.zoom.max) : (caps.zoom.min || 1.0);
+          await videoTrack.applyConstraints({ advanced: [{ zoom: targetZoom }] });
+          document.getElementById('zoomBtn').classList.toggle('active', zoomedIn);
+        } catch (e) { zoomedIn = false; }
       });
 
       const savedRows = safeGet(STORAGE_KEY_ROWS);
