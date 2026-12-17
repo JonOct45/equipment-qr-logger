@@ -5,8 +5,8 @@ function getOrCreateLogsSheet_() {
   if (!sheet) {
     sheet = ss.insertSheet('Logs');
     sheet.appendRow(headers);
-  } else if (sheet.getLastRow() === 0) {
-    sheet.appendRow(headers);
+  } else if (sheet.getLastRow() <= 1) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   }
   return sheet;
 }

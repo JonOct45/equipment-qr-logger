@@ -307,6 +307,8 @@
 
   <script>
     const APP_VERSION = "v2.5";
+    // Optional: Paste your deployed Apps Script /exec URL here so all users auto-sync automatically
+    const DEFAULT_APPS_SCRIPT_URL = "";
     const STORAGE_KEY_ROWS = "qr_logger_rows_v24";
     const STORAGE_KEY_USER = "qr_logger_last_user";
 
@@ -597,8 +599,11 @@
       renderSheet(false);
 
       const scriptInput = document.getElementById('scriptUrl');
-      scriptInput.value = safeGet('apps_script_exec_url') || '';
+      scriptInput.value = safeGet('apps_script_exec_url') || DEFAULT_APPS_SCRIPT_URL;
       scriptInput.addEventListener('input', () => safeSet('apps_script_exec_url', scriptInput.value.trim()));
+      if (scriptInput.value) {
+        fetchRowsFromGoogleSheet();
+      }
 
       document.getElementById('toggleScanBtn').addEventListener('click', toggleScanner);
       document.getElementById('submitBtn').addEventListener('click', () => recordScan());
