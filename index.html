@@ -37,7 +37,7 @@
     }
 
     .container {
-      max-width: 560px;
+      max-width: 660px;
       margin: 0 auto;
     }
 
@@ -363,7 +363,7 @@
 
     /* Data Table */
     .table-wrap {
-      overflow-x: auto;
+      overflow-x: hidden;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--bg-input);
@@ -371,25 +371,48 @@
     table {
       width: 100%;
       border-collapse: collapse;
+      table-layout: fixed;
       font-size: 12.5px;
     }
     th {
       background: #101622;
       color: var(--text-muted);
       text-align: left;
-      padding: 9px 11px;
+      padding: 9px 8px;
       border-bottom: 1px solid var(--border);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     td {
-      padding: 9px 11px;
+      padding: 9px 8px;
       border-bottom: 1px solid #182030;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       color: var(--text-primary);
+      vertical-align: middle;
+    }
+    /* Proportional single-line column widths so nothing scrolls horizontally or scrunches */
+    th:nth-child(1), td:nth-child(1) { width: 25%; }
+    th:nth-child(2), td:nth-child(2) { width: 20%; }
+    th:nth-child(3), td:nth-child(3) { width: 14%; }
+    th:nth-child(4), td:nth-child(4) { width: 23%; }
+    th:nth-child(5), td:nth-child(5) { width: 18%; text-align: right; }
+
+    @media (max-width: 460px) {
+      body { padding: 12px 10px 32px; }
+      .card { padding: 14px 12px; }
+      table { font-size: 11.5px; }
+      th { padding: 8px 5px; font-size: 10px; letter-spacing: 0.02em; }
+      td { padding: 8px 5px; }
+      .id-pill { font-size: 11px; padding: 2px 5px; }
+      .status-badge { font-size: 10.5px; padding: 2px 6px; }
+      .time-cell { font-size: 11px; }
     }
     tr:last-child td {
       border-bottom: none;
@@ -406,6 +429,11 @@
     }
 
     .id-pill {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-weight: 600;
       font-size: 12px;
@@ -516,7 +544,7 @@
           <span class="dot" id="syncDot"></span>
           <span id="syncText">Local</span>
         </span>
-        <span class="pill-meta" id="versionBadge">v2.7</span>
+        <span class="pill-meta" id="versionBadge">v2.8</span>
       </div>
     </div>
 
@@ -610,9 +638,9 @@
             <tr>
               <th>Device ID</th>
               <th>User</th>
-              <th>Location</th>
+              <th>Loc</th>
               <th>Status</th>
-              <th>Last Scanned</th>
+              <th>Scanned</th>
             </tr>
           </thead>
           <tbody id="sheetBody">
@@ -636,7 +664,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v2.7";
+    const APP_VERSION = "v2.8";
     // Optional: Paste your deployed Apps Script /exec URL here so all users auto-sync automatically
     const DEFAULT_APPS_SCRIPT_URL = "";
 
@@ -711,16 +739,31 @@
       }
     }
 
-    function formatTime(iso) {
+    // Full timestamp for Copy Sheet / CSV / Google Sheets
+    function formatFullTime(iso) {
       const d = iso ? new Date(iso) : new Date();
       if (isNaN(d.getTime())) return String(iso);
       return d.toLocaleString([], {
-        month: 'short',
+        month: 'numeric',
         day: 'numeric',
+        year: '2-digit',
         hour: 'numeric',
         minute: '2-digit',
         second: '2-digit'
       });
+    }
+
+    // Compact timestamp on-screen so rows fit cleanly on one line without scrolling
+    function formatCompactTime(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      if (isNaN(d.getTime())) return String(iso);
+      const now = new Date();
+      const sameDay = d.toDateString() === now.toDateString();
+      if (sameDay) {
+        return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+        d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }
 
     function statusClass(status) {
@@ -747,12 +790,14 @@
         if (flashTop && idx === 0) tr.className = 'flash';
 
         const tdId = document.createElement('td');
+        tdId.title = row.deviceId || '';
         const idPill = document.createElement('span');
         idPill.className = 'id-pill';
         idPill.innerText = row.deviceId || '';
         tdId.appendChild(idPill);
 
         const tdUser = document.createElement('td');
+        tdUser.title = row.user || '';
         tdUser.innerText = row.user || '';
 
         const tdLoc = document.createElement('td');
@@ -767,7 +812,8 @@
 
         const tdTime = document.createElement('td');
         tdTime.className = 'time-cell';
-        tdTime.innerText = formatTime(row.lastScanned);
+        tdTime.title = formatFullTime(row.lastScanned);
+        tdTime.innerText = formatCompactTime(row.lastScanned);
 
         tr.append(tdId, tdUser, tdLoc, tdStatus, tdTime);
         tbody.appendChild(tr);
@@ -834,12 +880,18 @@
       btn.classList.add('active');
 
       try {
-        // Restrict to QR_CODE only + enable native OS hardware BarcodeDetector for ultra-fast (~50-150ms) reads
+        // Support QR codes + standard alphanumeric serial barcodes (Code 128 / Code 39 / UPC / EAN)
         const scannerConfig = {
           experimentalFeatures: { useBarCodeDetectorIfSupported: true }
         };
         if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
-          scannerConfig.formatsToSupport = [Html5QrcodeSupportedFormats.QR_CODE];
+          scannerConfig.formatsToSupport = [
+            Html5QrcodeSupportedFormats.QR_CODE,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.UPC_A
+          ];
         }
 
         html5QrCode = new Html5Qrcode('reader', scannerConfig);
@@ -952,7 +1004,7 @@
         r.user || '',
         r.location || '',
         r.status || '',
-        formatTime(r.lastScanned)
+        formatFullTime(r.lastScanned)
       ].map(v => String(v).replace(/[\t\r\n]+/g, ' ')).join('\t'));
 
       const tsv = [header, ...rows].join('\n');
@@ -997,7 +1049,7 @@
       const header = ['Device ID', 'User', 'Location', 'Status', 'Last Scanned'];
       const lines = [header.join(',')];
       scanRows.forEach(r => {
-        const vals = [r.deviceId, r.user, r.location, r.status, formatTime(r.lastScanned)]
+        const vals = [r.deviceId, r.user, r.location, r.status, formatFullTime(r.lastScanned)]
           .map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"');
         lines.push(vals.join(','));
       });
