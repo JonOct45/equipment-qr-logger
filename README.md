@@ -1,6 +1,6 @@
 # Equipment Text & QR Scanner
 
-Live mobile scanner for reading **printed `L######` / `R######` equipment IDs** (e.g. `R300485`, `L301845`) as well as **QR codes**, tracking items across locations (`Base`, `HQ`, `Eccles`, `Shop`), and syncing directly to Google Sheets.
+Live mobile scanner for reading **printed `L######` / `R######` / `H######` equipment IDs** (e.g. `R300485`, `L301845`, `H300120`) as well as **QR codes**, tracking items across locations (`Base`, `HQ`, `Eccles`, `Shop`), and syncing directly to Google Sheets.
 
 👉 **Open Live App:** **[https://jonoct45.github.io/equipment-qr-logger/](https://jonoct45.github.io/equipment-qr-logger/)**
 
@@ -14,9 +14,9 @@ Live mobile scanner for reading **printed `L######` / `R######` equipment IDs** 
    * **User:** Type or select your name (saved automatically on your phone).
    * **Location:** Pick `Base`, `HQ`, `Eccles`, or `Shop`.
    * **Status:** Pick `Checked Out`, `Checked In`, `Available`, or `Maintenance`.
-3. **Scan equipment (Printed `L/R######` Text or QR Codes):**
-   * Tap **Start Continuous Scan** and tap **Allow** when asked for camera permission.
-   * Align the printed **`R######` or `L######`** label (or a QR code) inside the aiming window — the camera stays open so you can scan item after item continuously (flashing green + beeping on each hit).
+3. **Scan equipment (Toggle between `Text ID` vs. `QR / Barcode`):**
+   * Use the **`Text ID (L / R / H)`** | **`QR / Barcode`** toggle to choose which type to read (so nearby QR codes and printed IDs don't interfere with each other — you can switch modes anytime, even while the camera is open).
+   * Tap **Start Continuous Scan** and align the label inside the aiming box — the camera stays open so you can scan item after item continuously (flashing green + beeping on each hit).
    * *(If a label is damaged, type the ID into **Or enter ID manually...** and tap **Log Item**.)*
 
 ### Spreadsheet Columns
