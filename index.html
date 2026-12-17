@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Equipment Scanner (v2.5)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 14px;
+      max-width: 520px;
+      margin: 0 auto;
+      background: #f4f6f8;
+      color: #1f2328;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 0 2px;
+    }
+    h1 { font-size: 19px; margin: 0; font-weight: 700; }
+    .version { font-size: 11px; color: #656d76; background: #e6eaef; padding: 3px 8px; border-radius: 99px; font-weight: 600; }
+
+    .card {
+      background: #fff;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      margin-bottom: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1.1fr;
+      gap: 8px;
+    }
+    @media (max-width: 420px) {
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+      .grid-3 .full-mobile { grid-column: 1 / -1; }
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #57606a;
+      margin-bottom: 4px;
+    }
+    select, input[type="text"], input[type="url"] {
+      width: 100%;
+      padding: 10px;
+      font-size: 15px;
+      border-radius: 8px;
+      border: 1px solid #d0d7de;
+      background: #fff;
+      color: #1f2328;
+    }
+
+    .scan-btn {
+      width: 100%;
+      padding: 13px;
+      margin-top: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 10px;
+      border: none;
+      background: #1a73e8;
+      color: #fff;
+      cursor: pointer;
+    }
+    .scan-btn.active {
+      background: #d93025;
+    }
+
+    #reader {
+      width: 100%;
+      margin-top: 12px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .manual-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .manual-row input { flex: 1; }
+    .add-btn {
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid #d0d7de;
+      background: #f6f8fa;
+      color: #1f2328;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #toast {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 8px;
+      min-height: 18px;
+      color: #188038;
+    }
+    #toast.error { color: #d93025; white-space: pre-wrap; }
+
+    /* Sheet Card */
+    .sheet-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .sheet-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .count {
+      background: #eef2f6;
+      color: #57606a;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+    .actions { display: flex; gap: 6px; }
+    .btn-copy {
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid #1a73e8;
+      background: #e8f0fe;
+      color: #1a73e8;
+      cursor: pointer;
+    }
+    .btn-copy.copied {
+      background: #e6f4ea;
+      border-color: #188038;
+      color: #188038;
+    }
+    .btn-small {
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid #d0d7de;
+      background: #fff;
+      color: #57606a;
+      cursor: pointer;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #e5e8eb;
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      background: #f6f8fa;
+      color: #57606a;
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #e5e8eb;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #f0f2f4;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.flash { animation: rowFlash 1.2s ease-out; }
+    @keyframes rowFlash { 0% { background: #dafbe1; } 100% { background: transparent; } }
+    .id-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: #0969da; }
+    .empty { text-align: center; color: #8c959f; padding: 22px 10px; }
+
+    details.sync-footer {
+      font-size: 12px;
+      color: #656d76;
+      text-align: center;
+    }
+    details.sync-footer summary { cursor: pointer; display: inline-block; padding: 4px 8px; }
+    .sync-box {
+      margin-top: 8px;
+      background: #fff;
+      padding: 12px;
+      border-radius: 10px;
+      text-align: left;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .sync-row { display: flex; gap: 6px; margin-top: 6px; }
+    .sync-row input { font-size: 13px; padding: 8px; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Equipment Scanner</h1>
+    <span class="version" id="versionBadge">v2.5</span>
+  </div>
+
+  <!-- Simple Controls Card -->
+  <div class="card">
+    <div class="grid-3">
+      <div class="full-mobile">
+        <label for="userInput">User</label>
+        <input type="text" id="userInput" list="userPresets" placeholder="Your name" value="Alex Rivera">
+        <datalist id="userPresets">
+          <option value="Alex Rivera"></option>
+          <option value="Jordan Lee"></option>
+          <option value="Sam Taylor"></option>
+        </datalist>
+      </div>
+
+      <div>
+        <label for="location">Location</label>
+        <select id="location">
+          <option value="Base">Base</option>
+          <option value="HQ">HQ</option>
+          <option value="Eccles">Eccles</option>
+          <option value="Shop">Shop</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="itemStatus">Status</label>
+        <select id="itemStatus">
+          <option value="Checked Out">Checked Out</option>
+          <option value="Checked In">Checked In</option>
+          <option value="Available">Available</option>
+          <option value="Maintenance">Maintenance</option>
+        </select>
+      </div>
+    </div>
+
+    <button type="button" class="scan-btn" id="toggleScanBtn">📷 Scan QR Code</button>
+    <div id="reader" style="display:none;"></div>
+
+    <div class="manual-row">
+      <input type="text" id="deviceId" placeholder="Or type Device ID...">
+      <button type="button" class="add-btn" id="submitBtn">Add</button>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <!-- Scanned Sheet Card -->
+  <div class="card">
+    <div class="sheet-bar">
+      <div class="sheet-title">
+        Scanned Sheet
+        <span class="count" id="rowCount">0</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-copy" id="copyBtn">📋 Copy Sheet</button>
+        <button type="button" class="btn-small" id="exportCsvBtn">CSV</button>
+        <button type="button" class="btn-small" id="clearBtn">Clear</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Device ID</th>
+            <th>User</th>
+            <th>Location</th>
+            <th>Status</th>
+            <th>Last Scanned</th>
+          </tr>
+        </thead>
+        <tbody id="sheetBody">
+          <tr><td colspan="5" class="empty">No items scanned yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tucked-away optional Google Sheet Auto-Sync -->
+  <details class="sync-footer" id="settingsPanel">
+    <summary>⚙️ Optional Google Sheet Auto-Sync</summary>
+    <div class="sync-box">
+      <label for="scriptUrl">Apps Script Web App (/exec) URL</label>
+      <div class="sync-row">
+        <input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
+        <button type="button" class="btn-small" id="syncSheetBtn">↻ Pull</button>
+      </div>
+    </div>
+  </details>
+
+  <script>
+    const APP_VERSION = "v2.5";
+    const STORAGE_KEY_ROWS = "qr_logger_rows_v24";
+    const STORAGE_KEY_USER = "qr_logger_last_user";
+
+    let html5QrCode = null;
+    let isScanning = false;
+    let scanRows = [];
+
+    function safeGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function safeSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
+
+    function showMessage(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.className = isError ? 'error' : '';
+      el.innerText = msg;
+    }
+
+    function formatTime(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString([], {
+        month: 'numeric',
+        day: 'numeric',
+        year: '2-digit',
+        hour: 'numeric',
+        minute: '2-digit'
+      });
+    }
+
+    function renderSheet(flashTop = false) {
+      const tbody = document.getElementById('sheetBody');
+      document.getElementById('rowCount').innerText = scanRows.length;
+
+      if (scanRows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No items scanned yet</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      scanRows.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        if (flashTop && idx === 0) tr.className = 'flash';
+
+        const cells = [
+          { text: row.deviceId || '', cls: 'id-cell' },
+          { text: row.user || '' },
+          { text: row.location || '' },
+          { text: row.status || '' },
+          { text: formatTime(row.lastScanned) }
+        ];
+
+        cells.forEach(c => {
+          const td = document.createElement('td');
+          if (c.cls) td.className = c.cls;
+          td.innerText = c.text;
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function persistRows() {
+      safeSet(STORAGE_KEY_ROWS, JSON.stringify(scanRows.slice(0, 500)));
+    }
+
+    async function toggleScanner() {
+      const readerDiv = document.getElementById('reader');
+      const btn = document.getElementById('toggleScanBtn');
+      showMessage('');
+
+      if (isScanning) {
+        await stopScanner();
+        return;
+      }
+
+      if (window.top !== window.self) {
+        showMessage('Open via the ngrok HTTPS link (Apps Script iframes block live video).', true);
+        return;
+      }
+
+      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showMessage('Live camera requires an https:// URL.', true);
+        return;
+      }
+
+      if (typeof Html5Qrcode === 'undefined') {
+        showMessage('Scanner library failed to load.', true);
+        return;
+      }
+
+      readerDiv.style.display = 'block';
+      btn.innerText = '✖ Close Camera';
+      btn.classList.add('active');
+
+      try {
+        html5QrCode = new Html5Qrcode('reader');
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            if (navigator.vibrate) navigator.vibrate(100);
+            await stopScanner();
+            await recordScan(decodedText);
+          },
+          () => {}
+        );
+        isScanning = true;
+      } catch (err) {
+        showMessage('Camera error: ' + err, true);
+        readerDiv.style.display = 'none';
+        btn.innerText = '📷 Scan QR Code';
+        btn.classList.remove('active');
+        isScanning = false;
+      }
+    }
+
+    async function stopScanner() {
+      const instance = html5QrCode;
+      const wasScanning = isScanning;
+      isScanning = false;
+      document.getElementById('reader').style.display = 'none';
+      const btn = document.getElementById('toggleScanBtn');
+      btn.innerText = '📷 Scan QR Code';
+      btn.classList.remove('active');
+
+      if (instance && wasScanning) {
+        try {
+          await instance.stop();
+          instance.clear();
+        } catch (e) {}
+      }
+    }
+
+    async function recordScan(rawDeviceId) {
+      const input = document.getElementById('deviceId');
+      const deviceId = (rawDeviceId !== undefined ? rawDeviceId : input.value).trim();
+      if (!deviceId) {
+        input.focus();
+        return;
+      }
+
+      const user = document.getElementById('userInput').value.trim() || 'Unknown';
+      safeSet(STORAGE_KEY_USER, user);
+
+      const entry = {
+        deviceId: deviceId,
+        user: user,
+        location: document.getElementById('location').value,
+        status: document.getElementById('itemStatus').value,
+        lastScanned: new Date().toISOString(),
+        synced: false
+      };
+
+      const existingIdx = scanRows.findIndex(r => r.deviceId === deviceId);
+      if (existingIdx !== -1) scanRows.splice(existingIdx, 1);
+      scanRows.unshift(entry);
+      persistRows();
+      renderSheet(true);
+      input.value = '';
+      showMessage('✓ Logged ' + deviceId);
+
+      // Optional background Google Sheet sync if URL is configured
+      const scriptUrl = document.getElementById('scriptUrl').value.trim();
+      if (!scriptUrl) return;
+
+      try {
+        const res = await fetch(scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(entry)
+        });
+        const result = await res.json();
+        if (result.status === 'Success') {
+          entry.synced = true;
+          persistRows();
+          showMessage('✓ Logged & synced ' + deviceId);
+        }
+      } catch (err) {
+        showMessage('Saved locally (Sheet sync error: ' + err.message + ')', true);
+      }
+    }
+
+    async function copySheetToClipboard() {
+      if (scanRows.length === 0) {
+        showMessage('Nothing to copy yet — scan an item first.', true);
+        return;
+      }
+
+      // Tab-separated (TSV) pastes cleanly into Google Sheets & Excel cells
+      const header = ['Device ID', 'User', 'Location', 'Status', 'Last Scanned'].join('\t');
+      const rows = scanRows.map(r => [
+        r.deviceId || '',
+        r.user || '',
+        r.location || '',
+        r.status || '',
+        formatTime(r.lastScanned)
+      ].map(v => String(v).replace(/[\t\r\n]+/g, ' ')).join('\t'));
+
+      const tsv = [header, ...rows].join('\n');
+
+      let copied = false;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(tsv);
+          copied = true;
+        } catch (e) {}
+      }
+
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = tsv;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { copied = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      if (copied) {
+        const btn = document.getElementById('copyBtn');
+        btn.innerText = '✓ Copied!';
+        btn.classList.add('copied');
+        showMessage('✓ Copied ' + scanRows.length + ' row(s) — ready to paste into Google Sheets!');
+        setTimeout(() => {
+          btn.innerText = '📋 Copy Sheet';
+          btn.classList.remove('copied');
+        }, 2000);
+      } else {
+        showMessage('Could not access clipboard.', true);
+      }
+    }
+
+    function exportCsv() {
+      if (scanRows.length === 0) return;
+      const header = ['Device ID', 'User', 'Location', 'Status', 'Last Scanned'];
+      const lines = [header.join(',')];
+      scanRows.forEach(r => {
+        const vals = [r.deviceId, r.user, r.location, r.status, formatTime(r.lastScanned)]
+          .map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"');
+        lines.push(vals.join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'equipment-scans.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function fetchRowsFromGoogleSheet() {
+      const scriptUrl = document.getElementById('scriptUrl').value.trim();
+      if (!scriptUrl) return;
+      showMessage('↻ Pulling from Google Sheet...');
+      try {
+        const sep = scriptUrl.includes('?') ? '&' : '?';
+        const res = await fetch(scriptUrl + sep + 'action=logs');
+        const data = await res.json();
+        if (data.status === 'Success' && Array.isArray(data.rows)) {
+          scanRows = data.rows.map(r => ({ ...r, synced: true }));
+          persistRows();
+          renderSheet(false);
+          showMessage('✓ Pulled ' + scanRows.length + ' items');
+        }
+      } catch (err) {
+        showMessage('Sync failed: ' + err.message, true);
+      }
+    }
+
+    (function init() {
+      document.getElementById('versionBadge').innerText = APP_VERSION;
+
+      const userInput = document.getElementById('userInput');
+      const savedUser = safeGet(STORAGE_KEY_USER);
+      if (savedUser) userInput.value = savedUser;
+      userInput.addEventListener('input', () => safeSet(STORAGE_KEY_USER, userInput.value));
+
+      const savedRows = safeGet(STORAGE_KEY_ROWS);
+      if (savedRows) {
+        try { scanRows = JSON.parse(savedRows) || []; } catch (e) { scanRows = []; }
+      }
+      renderSheet(false);
+
+      const scriptInput = document.getElementById('scriptUrl');
+      scriptInput.value = safeGet('apps_script_exec_url') || '';
+      scriptInput.addEventListener('input', () => safeSet('apps_script_exec_url', scriptInput.value.trim()));
+
+      document.getElementById('toggleScanBtn').addEventListener('click', toggleScanner);
+      document.getElementById('submitBtn').addEventListener('click', () => recordScan());
+      document.getElementById('deviceId').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') recordScan();
+      });
+      document.getElementById('copyBtn').addEventListener('click', copySheetToClipboard);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+      document.getElementById('syncSheetBtn').addEventListener('click', fetchRowsFromGoogleSheet);
+      document.getElementById('clearBtn').addEventListener('click', () => {
+        if (scanRows.length === 0 || confirm('Clear all rows from this device?')) {
+          scanRows = [];
+          persistRows();
+          renderSheet(false);
+          showMessage('');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
