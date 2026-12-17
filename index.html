@@ -2,78 +2,209 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Equipment Scanner (v2.5)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#0b0f17">
+  <title>Equipment Tracker • QR Scanner</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
   <style>
-    * { box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      padding: 14px;
-      max-width: 520px;
-      margin: 0 auto;
-      background: #f4f6f8;
-      color: #1f2328;
+    :root {
+      --bg-base: #0b0f17;
+      --bg-card: #131924;
+      --bg-input: #0d121b;
+      --bg-elevated: #1a2232;
+      --border: #232e42;
+      --border-hover: #33435f;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
     }
-    .header {
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 16px 14px 36px;
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      background-image: radial-gradient(circle at 50% 0%, #172238 0%, var(--bg-base) 60%);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    /* Top Bar */
+    .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
-      padding: 0 2px;
+      margin-bottom: 14px;
+      padding: 2px 2px;
     }
-    h1 { font-size: 19px; margin: 0; font-weight: 700; }
-    .version { font-size: 11px; color: #656d76; background: #e6eaef; padding: 3px 8px; border-radius: 99px; font-weight: 600; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.35);
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .brand-text h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: var(--text-primary);
+    }
+    .brand-text span {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+      margin-top: 1px;
+    }
+    .meta-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-meta {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+    .dot.live {
+      background: var(--success);
+      box-shadow: 0 0 6px var(--success);
+    }
 
+    /* Cards */
     .card {
-      background: #fff;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
       padding: 16px;
-      border-radius: 12px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
       margin-bottom: 14px;
     }
 
-    .grid-3 {
+    /* Form Controls */
+    .controls-grid {
       display: grid;
-      grid-template-columns: 1.2fr 1fr 1.1fr;
-      gap: 8px;
+      grid-template-columns: 1.2fr 1fr 1.15fr;
+      gap: 10px;
     }
-    @media (max-width: 420px) {
-      .grid-3 { grid-template-columns: 1fr 1fr; }
-      .grid-3 .full-mobile { grid-column: 1 / -1; }
+    @media (max-width: 460px) {
+      .controls-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .controls-grid .col-user {
+        grid-column: 1 / -1;
+      }
     }
 
     label {
       display: block;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      color: #57606a;
-      margin-bottom: 4px;
-    }
-    select, input[type="text"], input[type="url"] {
-      width: 100%;
-      padding: 10px;
-      font-size: 15px;
-      border-radius: 8px;
-      border: 1px solid #d0d7de;
-      background: #fff;
-      color: #1f2328;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
     }
 
-    .scan-btn {
+    select, input[type="text"], input[type="url"] {
       width: 100%;
-      padding: 13px;
-      margin-top: 12px;
-      font-size: 16px;
-      font-weight: 600;
-      border-radius: 10px;
-      border: none;
-      background: #1a73e8;
-      color: #fff;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 32px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
       cursor: pointer;
     }
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    }
+    input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .custom-user-row {
+      display: none;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .custom-user-row.visible {
+      display: flex;
+    }
+
+    /* Scanner Button */
+    .scan-btn {
+      width: 100%;
+      padding: 13px 16px;
+      margin-top: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.08s, background 0.15s;
+    }
+    .scan-btn:active {
+      transform: scale(0.99);
+    }
     .scan-btn.active {
-      background: #d93025;
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
     }
 
     #reader {
@@ -81,236 +212,387 @@
       margin-top: 12px;
       border-radius: 10px;
       overflow: hidden;
+      border: 1px solid var(--border);
+      background: #000;
     }
 
+    /* Manual Entry Row */
     .manual-row {
       display: flex;
       gap: 8px;
       margin-top: 10px;
     }
-    .manual-row input { flex: 1; }
-    .add-btn {
-      padding: 10px 16px;
-      font-size: 14px;
-      font-weight: 600;
-      border-radius: 8px;
-      border: 1px solid #d0d7de;
-      background: #f6f8fa;
-      color: #1f2328;
-      cursor: pointer;
-      white-space: nowrap;
+    .manual-row input {
+      flex: 1;
     }
-
-    #toast {
-      text-align: center;
+    .btn-secondary {
+      padding: 10px 16px;
       font-size: 13px;
       font-weight: 600;
-      margin-top: 8px;
-      min-height: 18px;
-      color: #188038;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s;
     }
-    #toast.error { color: #d93025; white-space: pre-wrap; }
+    .btn-secondary:hover {
+      border-color: var(--border-hover);
+      background: #222c40;
+    }
 
-    /* Sheet Card */
+    /* Feedback Toast */
+    #toast {
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-top: 10px;
+      min-height: 18px;
+      color: #34d399;
+    }
+    #toast.error {
+      color: #f87171;
+      white-space: pre-wrap;
+    }
+
+    /* Sheet Header & Actions */
     .sheet-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
     }
     .sheet-title {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
+      color: var(--text-primary);
       display: flex;
       align-items: center;
+      gap: 8px;
+    }
+    .count-badge {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .actions {
+      display: flex;
       gap: 6px;
     }
-    .count {
-      background: #eef2f6;
-      color: #57606a;
-      font-size: 12px;
-      padding: 2px 8px;
-      border-radius: 99px;
-      font-weight: 600;
-    }
-    .actions { display: flex; gap: 6px; }
-    .btn-copy {
-      padding: 7px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      border-radius: 8px;
-      border: 1px solid #1a73e8;
-      background: #e8f0fe;
-      color: #1a73e8;
-      cursor: pointer;
-    }
-    .btn-copy.copied {
-      background: #e6f4ea;
-      border-color: #188038;
-      color: #188038;
-    }
-    .btn-small {
-      padding: 7px 10px;
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
       font-size: 12px;
       font-weight: 600;
       border-radius: 8px;
-      border: 1px solid #d0d7de;
-      background: #fff;
-      color: #57606a;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
       cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-action:hover {
+      border-color: var(--border-hover);
+      background: #232e44;
+    }
+    .btn-action.primary {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: #60a5fa;
+    }
+    .btn-action.primary:hover {
+      background: rgba(59, 130, 246, 0.25);
+    }
+    .btn-action.copied {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #34d399;
     }
 
+    /* Data Table */
     .table-wrap {
       overflow-x: auto;
-      border: 1px solid #e5e8eb;
-      border-radius: 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-input);
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13px;
+      font-size: 12.5px;
     }
     th {
-      background: #f6f8fa;
-      color: #57606a;
+      background: #101622;
+      color: var(--text-muted);
       text-align: left;
-      padding: 8px 10px;
-      border-bottom: 1px solid #e5e8eb;
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
       font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
       white-space: nowrap;
     }
     td {
-      padding: 8px 10px;
-      border-bottom: 1px solid #f0f2f4;
+      padding: 9px 11px;
+      border-bottom: 1px solid #182030;
       white-space: nowrap;
+      color: var(--text-primary);
     }
-    tr:last-child td { border-bottom: none; }
-    tr.flash { animation: rowFlash 1.2s ease-out; }
-    @keyframes rowFlash { 0% { background: #dafbe1; } 100% { background: transparent; } }
-    .id-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: #0969da; }
-    .empty { text-align: center; color: #8c959f; padding: 22px 10px; }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    tr.flash {
+      animation: rowFlash 1.4s ease-out;
+    }
+    @keyframes rowFlash {
+      0% { background: rgba(16, 185, 129, 0.22); }
+      100% { background: transparent; }
+    }
 
+    .id-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 600;
+      font-size: 12px;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.22);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .loc-tag {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .st-out {
+      background: rgba(59, 130, 246, 0.14);
+      color: #60a5fa;
+      border: 1px solid rgba(96, 165, 250, 0.25);
+    }
+    .st-in, .st-avail {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.25);
+    }
+    .st-maint {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.25);
+    }
+    .st-audit {
+      background: rgba(168, 85, 247, 0.14);
+      color: #c084fc;
+      border: 1px solid rgba(192, 132, 252, 0.25);
+    }
+    .time-cell {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 28px 12px;
+      font-size: 13px;
+    }
+
+    /* Footer Sync Config */
     details.sync-footer {
       font-size: 12px;
-      color: #656d76;
-      text-align: center;
+      color: var(--text-muted);
+      margin-top: 6px;
     }
-    details.sync-footer summary { cursor: pointer; display: inline-block; padding: 4px 8px; }
+    details.sync-footer summary {
+      cursor: pointer;
+      list-style: none;
+      text-align: center;
+      padding: 6px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    details.sync-footer summary::-webkit-details-marker { display: none; }
+    details.sync-footer summary:hover { color: var(--text-primary); }
     .sync-box {
       margin-top: 8px;
-      background: #fff;
-      padding: 12px;
-      border-radius: 10px;
-      text-align: left;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 12px;
     }
-    .sync-row { display: flex; gap: 6px; margin-top: 6px; }
-    .sync-row input { font-size: 13px; padding: 8px; }
+    .sync-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .sync-row input {
+      font-size: 12.5px;
+      padding: 9px 11px;
+    }
   </style>
 </head>
 <body>
 
-  <div class="header">
-    <h1>Equipment Scanner</h1>
-    <span class="version" id="versionBadge">v2.5</span>
+  <div class="container">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2M19 14v2"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Equipment Tracker</h1>
+          <span>QR Asset &amp; Location Logger</span>
+        </div>
+      </div>
+
+      <div class="meta-badges">
+        <span class="pill-meta" id="syncIndicator">
+          <span class="dot" id="syncDot"></span>
+          <span id="syncText">Local</span>
+        </span>
+        <span class="pill-meta" id="versionBadge">v2.6</span>
+      </div>
+    </div>
+
+    <!-- Scanner Controls Card -->
+    <div class="card">
+      <div class="controls-grid">
+        <div class="col-user">
+          <label for="userSelect">User</label>
+          <select id="userSelect">
+            <option value="Alex Rivera">Alex Rivera</option>
+            <option value="Jordan Lee">Jordan Lee</option>
+            <option value="Sam Taylor">Sam Taylor</option>
+            <option value="__custom__">+ Add / Custom User...</option>
+          </select>
+          <div class="custom-user-row" id="customUserRow">
+            <input type="text" id="customUserInput" placeholder="Enter user name...">
+            <button type="button" class="btn-secondary" id="saveUserBtn">Set</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="location">Location</label>
+          <select id="location">
+            <option value="Base">Base</option>
+            <option value="HQ">HQ</option>
+            <option value="Eccles">Eccles</option>
+            <option value="Shop">Shop</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="itemStatus">Status</label>
+          <select id="itemStatus">
+            <option value="Checked Out">Checked Out</option>
+            <option value="Checked In">Checked In</option>
+            <option value="Available">Available</option>
+            <option value="Maintenance">Maintenance</option>
+            <option value="Inventory Audit">Inventory Audit</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="button" class="scan-btn" id="toggleScanBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+          <circle cx="12" cy="13" r="4"></circle>
+        </svg>
+        <span id="scanBtnLabel">Scan QR Code</span>
+      </button>
+
+      <div id="reader" style="display:none;"></div>
+
+      <div class="manual-row">
+        <input type="text" id="deviceId" placeholder="Or enter Device ID manually...">
+        <button type="button" class="btn-secondary" id="submitBtn">Log Item</button>
+      </div>
+
+      <div id="toast"></div>
+    </div>
+
+    <!-- Live Scanned Sheet Card -->
+    <div class="card">
+      <div class="sheet-bar">
+        <div class="sheet-title">
+          Scanned Inventory
+          <span class="count-badge" id="rowCount">0</span>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn-action primary" id="copyBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="copyBtnLabel">Copy Sheet</span>
+          </button>
+          <button type="button" class="btn-action" id="exportCsvBtn">CSV</button>
+          <button type="button" class="btn-action" id="clearBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Device ID</th>
+              <th>User</th>
+              <th>Location</th>
+              <th>Status</th>
+              <th>Last Scanned</th>
+            </tr>
+          </thead>
+          <tbody id="sheetBody">
+            <tr><td colspan="5" class="empty">No equipment scanned yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Google Sheet Auto-Sync Settings -->
+    <details class="sync-footer" id="settingsPanel">
+      <summary>Google Sheet Auto-Sync Settings</summary>
+      <div class="sync-box">
+        <label for="scriptUrl">Google Apps Script Web App (/exec) URL</label>
+        <div class="sync-row">
+          <input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
+          <button type="button" class="btn-secondary" id="syncSheetBtn">Pull Sheet</button>
+        </div>
+      </div>
+    </details>
   </div>
-
-  <!-- Simple Controls Card -->
-  <div class="card">
-    <div class="grid-3">
-      <div class="full-mobile">
-        <label for="userInput">User</label>
-        <input type="text" id="userInput" list="userPresets" placeholder="Your name" value="Alex Rivera">
-        <datalist id="userPresets">
-          <option value="Alex Rivera"></option>
-          <option value="Jordan Lee"></option>
-          <option value="Sam Taylor"></option>
-        </datalist>
-      </div>
-
-      <div>
-        <label for="location">Location</label>
-        <select id="location">
-          <option value="Base">Base</option>
-          <option value="HQ">HQ</option>
-          <option value="Eccles">Eccles</option>
-          <option value="Shop">Shop</option>
-        </select>
-      </div>
-
-      <div>
-        <label for="itemStatus">Status</label>
-        <select id="itemStatus">
-          <option value="Checked Out">Checked Out</option>
-          <option value="Checked In">Checked In</option>
-          <option value="Available">Available</option>
-          <option value="Maintenance">Maintenance</option>
-        </select>
-      </div>
-    </div>
-
-    <button type="button" class="scan-btn" id="toggleScanBtn">📷 Scan QR Code</button>
-    <div id="reader" style="display:none;"></div>
-
-    <div class="manual-row">
-      <input type="text" id="deviceId" placeholder="Or type Device ID...">
-      <button type="button" class="add-btn" id="submitBtn">Add</button>
-    </div>
-
-    <div id="toast"></div>
-  </div>
-
-  <!-- Scanned Sheet Card -->
-  <div class="card">
-    <div class="sheet-bar">
-      <div class="sheet-title">
-        Scanned Sheet
-        <span class="count" id="rowCount">0</span>
-      </div>
-      <div class="actions">
-        <button type="button" class="btn-copy" id="copyBtn">📋 Copy Sheet</button>
-        <button type="button" class="btn-small" id="exportCsvBtn">CSV</button>
-        <button type="button" class="btn-small" id="clearBtn">Clear</button>
-      </div>
-    </div>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Device ID</th>
-            <th>User</th>
-            <th>Location</th>
-            <th>Status</th>
-            <th>Last Scanned</th>
-          </tr>
-        </thead>
-        <tbody id="sheetBody">
-          <tr><td colspan="5" class="empty">No items scanned yet</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Tucked-away optional Google Sheet Auto-Sync -->
-  <details class="sync-footer" id="settingsPanel">
-    <summary>⚙️ Optional Google Sheet Auto-Sync</summary>
-    <div class="sync-box">
-      <label for="scriptUrl">Apps Script Web App (/exec) URL</label>
-      <div class="sync-row">
-        <input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
-        <button type="button" class="btn-small" id="syncSheetBtn">↻ Pull</button>
-      </div>
-    </div>
-  </details>
 
   <script>
-    const APP_VERSION = "v2.5";
+    const APP_VERSION = "v2.6";
     // Optional: Paste your deployed Apps Script /exec URL here so all users auto-sync automatically
     const DEFAULT_APPS_SCRIPT_URL = "";
+
     const STORAGE_KEY_ROWS = "qr_logger_rows_v24";
     const STORAGE_KEY_USER = "qr_logger_last_user";
+    const STORAGE_KEY_CUSTOM_USERS = "qr_logger_custom_users";
 
     let html5QrCode = null;
     let isScanning = false;
@@ -329,16 +611,37 @@
       el.innerText = msg;
     }
 
+    function updateSyncBadge() {
+      const url = document.getElementById('scriptUrl').value.trim();
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncText');
+      if (url) {
+        dot.className = 'dot live';
+        txt.innerText = 'Auto-Sync';
+      } else {
+        dot.className = 'dot';
+        txt.innerText = 'Local';
+      }
+    }
+
     function formatTime(iso) {
       const d = iso ? new Date(iso) : new Date();
       if (isNaN(d.getTime())) return String(iso);
       return d.toLocaleString([], {
-        month: 'numeric',
+        month: 'short',
         day: 'numeric',
-        year: '2-digit',
         hour: 'numeric',
         minute: '2-digit'
       });
+    }
+
+    function statusClass(status) {
+      const s = (status || '').toLowerCase();
+      if (s.includes('in') && !s.includes('inventory') && !s.includes('maint')) return 'st-in';
+      if (s.includes('avail')) return 'st-avail';
+      if (s.includes('maint')) return 'st-maint';
+      if (s.includes('audit')) return 'st-audit';
+      return 'st-out';
     }
 
     function renderSheet(flashTop = false) {
@@ -346,7 +649,7 @@
       document.getElementById('rowCount').innerText = scanRows.length;
 
       if (scanRows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="empty">No items scanned yet</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No equipment scanned yet</td></tr>';
         return;
       }
 
@@ -355,21 +658,30 @@
         const tr = document.createElement('tr');
         if (flashTop && idx === 0) tr.className = 'flash';
 
-        const cells = [
-          { text: row.deviceId || '', cls: 'id-cell' },
-          { text: row.user || '' },
-          { text: row.location || '' },
-          { text: row.status || '' },
-          { text: formatTime(row.lastScanned) }
-        ];
+        const tdId = document.createElement('td');
+        const idPill = document.createElement('span');
+        idPill.className = 'id-pill';
+        idPill.innerText = row.deviceId || '';
+        tdId.appendChild(idPill);
 
-        cells.forEach(c => {
-          const td = document.createElement('td');
-          if (c.cls) td.className = c.cls;
-          td.innerText = c.text;
-          tr.appendChild(td);
-        });
+        const tdUser = document.createElement('td');
+        tdUser.innerText = row.user || '';
 
+        const tdLoc = document.createElement('td');
+        tdLoc.className = 'loc-tag';
+        tdLoc.innerText = row.location || '';
+
+        const tdStatus = document.createElement('td');
+        const stBadge = document.createElement('span');
+        stBadge.className = 'status-badge ' + statusClass(row.status);
+        stBadge.innerText = row.status || '';
+        tdStatus.appendChild(stBadge);
+
+        const tdTime = document.createElement('td');
+        tdTime.className = 'time-cell';
+        tdTime.innerText = formatTime(row.lastScanned);
+
+        tr.append(tdId, tdUser, tdLoc, tdStatus, tdTime);
         tbody.appendChild(tr);
       });
     }
@@ -378,9 +690,32 @@
       safeSet(STORAGE_KEY_ROWS, JSON.stringify(scanRows.slice(0, 500)));
     }
 
+    function ensureUserOption(name) {
+      if (!name) return;
+      const select = document.getElementById('userSelect');
+      const exists = Array.from(select.options).some(o => o.value === name);
+      if (!exists) {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        select.insertBefore(opt, select.querySelector('option[value="__custom__"]'));
+      }
+      select.value = name;
+    }
+
+    function getCurrentUser() {
+      const select = document.getElementById('userSelect');
+      if (select.value === '__custom__') {
+        const custom = document.getElementById('customUserInput').value.trim();
+        return custom || 'Unknown';
+      }
+      return select.value || 'Unknown';
+    }
+
     async function toggleScanner() {
       const readerDiv = document.getElementById('reader');
       const btn = document.getElementById('toggleScanBtn');
+      const label = document.getElementById('scanBtnLabel');
       showMessage('');
 
       if (isScanning) {
@@ -389,7 +724,7 @@
       }
 
       if (window.top !== window.self) {
-        showMessage('Open via the ngrok HTTPS link (Apps Script iframes block live video).', true);
+        showMessage('Open via the GitHub Pages HTTPS link (Apps Script iframes block live video).', true);
         return;
       }
 
@@ -404,7 +739,7 @@
       }
 
       readerDiv.style.display = 'block';
-      btn.innerText = '✖ Close Camera';
+      label.innerText = 'Close Camera';
       btn.classList.add('active');
 
       try {
@@ -423,7 +758,7 @@
       } catch (err) {
         showMessage('Camera error: ' + err, true);
         readerDiv.style.display = 'none';
-        btn.innerText = '📷 Scan QR Code';
+        label.innerText = 'Scan QR Code';
         btn.classList.remove('active');
         isScanning = false;
       }
@@ -435,7 +770,7 @@
       isScanning = false;
       document.getElementById('reader').style.display = 'none';
       const btn = document.getElementById('toggleScanBtn');
-      btn.innerText = '📷 Scan QR Code';
+      document.getElementById('scanBtnLabel').innerText = 'Scan QR Code';
       btn.classList.remove('active');
 
       if (instance && wasScanning) {
@@ -454,7 +789,7 @@
         return;
       }
 
-      const user = document.getElementById('userInput').value.trim() || 'Unknown';
+      const user = getCurrentUser();
       safeSet(STORAGE_KEY_USER, user);
 
       const entry = {
@@ -472,9 +807,8 @@
       persistRows();
       renderSheet(true);
       input.value = '';
-      showMessage('✓ Logged ' + deviceId);
+      showMessage('Logged ' + deviceId + ' • ' + entry.location);
 
-      // Optional background Google Sheet sync if URL is configured
       const scriptUrl = document.getElementById('scriptUrl').value.trim();
       if (!scriptUrl) return;
 
@@ -488,7 +822,7 @@
         if (result.status === 'Success') {
           entry.synced = true;
           persistRows();
-          showMessage('✓ Logged & synced ' + deviceId);
+          showMessage('Synced ' + deviceId + ' to Google Sheet');
         }
       } catch (err) {
         showMessage('Saved locally (Sheet sync error: ' + err.message + ')', true);
@@ -497,11 +831,10 @@
 
     async function copySheetToClipboard() {
       if (scanRows.length === 0) {
-        showMessage('Nothing to copy yet — scan an item first.', true);
+        showMessage('No scanned rows to copy yet.', true);
         return;
       }
 
-      // Tab-separated (TSV) pastes cleanly into Google Sheets & Excel cells
       const header = ['Device ID', 'User', 'Location', 'Status', 'Last Scanned'].join('\t');
       const rows = scanRows.map(r => [
         r.deviceId || '',
@@ -535,11 +868,12 @@
 
       if (copied) {
         const btn = document.getElementById('copyBtn');
-        btn.innerText = '✓ Copied!';
+        const lbl = document.getElementById('copyBtnLabel');
+        lbl.innerText = 'Copied!';
         btn.classList.add('copied');
-        showMessage('✓ Copied ' + scanRows.length + ' row(s) — ready to paste into Google Sheets!');
+        showMessage('Copied ' + scanRows.length + ' row(s) — ready to paste into Google Sheets');
         setTimeout(() => {
-          btn.innerText = '📋 Copy Sheet';
+          lbl.innerText = 'Copy Sheet';
           btn.classList.remove('copied');
         }, 2000);
       } else {
@@ -568,7 +902,7 @@
     async function fetchRowsFromGoogleSheet() {
       const scriptUrl = document.getElementById('scriptUrl').value.trim();
       if (!scriptUrl) return;
-      showMessage('↻ Pulling from Google Sheet...');
+      showMessage('Pulling latest rows from Google Sheet...');
       try {
         const sep = scriptUrl.includes('?') ? '&' : '?';
         const res = await fetch(scriptUrl + sep + 'action=logs');
@@ -577,7 +911,7 @@
           scanRows = data.rows.map(r => ({ ...r, synced: true }));
           persistRows();
           renderSheet(false);
-          showMessage('✓ Pulled ' + scanRows.length + ' items');
+          showMessage('Synced ' + scanRows.length + ' items from Google Sheet');
         }
       } catch (err) {
         showMessage('Sync failed: ' + err.message, true);
@@ -587,10 +921,45 @@
     (function init() {
       document.getElementById('versionBadge').innerText = APP_VERSION;
 
-      const userInput = document.getElementById('userInput');
+      // Load custom users into dropdown
+      let customUsers = [];
+      try { customUsers = JSON.parse(safeGet(STORAGE_KEY_CUSTOM_USERS) || '[]'); } catch (e) {}
+      customUsers.forEach(ensureUserOption);
+
       const savedUser = safeGet(STORAGE_KEY_USER);
-      if (savedUser) userInput.value = savedUser;
-      userInput.addEventListener('input', () => safeSet(STORAGE_KEY_USER, userInput.value));
+      if (savedUser) ensureUserOption(savedUser);
+
+      const userSelect = document.getElementById('userSelect');
+      const customRow = document.getElementById('customUserRow');
+      const customInput = document.getElementById('customUserInput');
+
+      userSelect.addEventListener('change', () => {
+        if (userSelect.value === '__custom__') {
+          customRow.classList.add('visible');
+          customInput.focus();
+        } else {
+          customRow.classList.remove('visible');
+          safeSet(STORAGE_KEY_USER, userSelect.value);
+        }
+      });
+
+      function saveCustomUser() {
+        const name = customInput.value.trim();
+        if (!name) return;
+        if (!customUsers.includes(name)) {
+          customUsers.push(name);
+          safeSet(STORAGE_KEY_CUSTOM_USERS, JSON.stringify(customUsers));
+        }
+        ensureUserOption(name);
+        safeSet(STORAGE_KEY_USER, name);
+        customInput.value = '';
+        customRow.classList.remove('visible');
+      }
+
+      document.getElementById('saveUserBtn').addEventListener('click', saveCustomUser);
+      customInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveCustomUser();
+      });
 
       const savedRows = safeGet(STORAGE_KEY_ROWS);
       if (savedRows) {
@@ -600,7 +969,13 @@
 
       const scriptInput = document.getElementById('scriptUrl');
       scriptInput.value = safeGet('apps_script_exec_url') || DEFAULT_APPS_SCRIPT_URL;
-      scriptInput.addEventListener('input', () => safeSet('apps_script_exec_url', scriptInput.value.trim()));
+      updateSyncBadge();
+
+      scriptInput.addEventListener('input', () => {
+        safeSet('apps_script_exec_url', scriptInput.value.trim());
+        updateSyncBadge();
+      });
+
       if (scriptInput.value) {
         fetchRowsFromGoogleSheet();
       }
