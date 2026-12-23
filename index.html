@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#0b0f17">
+  <title>Equipment Tracker • Text &amp; QR Scanner</title>
+  <!-- Tesseract.js v5 for in-browser OCR + jsQR for instant QR decoding -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #0b0f17;
+      --bg-card: #131924;
+      --bg-input: #0d121b;
+      --bg-elevated: #1a2232;
+      --border: #232e42;
+      --border-hover: #33435f;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 16px 14px 36px;
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      background-image: radial-gradient(circle at 50% 0%, #172238 0%, var(--bg-base) 60%);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 660px;
+      margin: 0 auto;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 2px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.35);
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .brand-text h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: var(--text-primary);
+    }
+    .brand-text span {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+      margin-top: 1px;
+    }
+    .meta-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-meta {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+    .dot.live {
+      background: var(--success);
+      box-shadow: 0 0 6px var(--success);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      margin-bottom: 14px;
+    }
+
+    /* Mode Segmented Control (Text vs QR) */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 10px;
+    }
+    .mode-btn {
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .mode-btn:hover {
+      color: var(--text-primary);
+    }
+    .mode-btn.active {
+      background: var(--bg-elevated);
+      color: #60a5fa;
+      border-color: rgba(59, 130, 246, 0.35);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Scanner Button & Viewfinder */
+    .scan-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .scan-btn {
+      flex: 1;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.08s, background 0.15s;
+    }
+    .scan-btn:active {
+      transform: scale(0.99);
+    }
+    .scan-btn.active {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+    }
+
+    .icon-toggle-btn {
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+    .icon-toggle-btn.on {
+      color: #60a5fa;
+      border-color: rgba(59, 130, 246, 0.4);
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    /* Custom HD Camera Stage with Horizontal Text Reticle */
+    .scanner-wrap {
+      display: none;
+      margin-top: 12px;
+    }
+    .scanner-wrap.open {
+      display: block;
+    }
+
+    .video-stage {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      background: #05070b;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .video-stage.scan-hit {
+      border-color: #10b981;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35);
+    }
+    .video-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Darkened outer mask around target window */
+    .reticle-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .reticle-box {
+      width: 78%;
+      height: 36%;
+      border-radius: 10px;
+      box-shadow: 0 0 0 999px rgba(8, 12, 20, 0.58);
+      border: 2px solid rgba(96, 165, 250, 0.85);
+      position: relative;
+      transition: width 0.2s ease, height 0.2s ease, border-color 0.15s;
+    }
+    .reticle-box.qr-mode {
+      width: 156px;
+      height: 156px;
+    }
+    .video-stage.scan-hit .reticle-box {
+      border-color: #34d399;
+    }
+    .reticle-hint {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: auto;
+    }
+    .hint-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .cam-tools {
+      display: flex;
+      gap: 6px;
+    }
+    .cam-tool-btn {
+      font-size: 11px;
+      font-weight: 700;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .cam-tool-btn.active {
+      background: rgba(245, 158, 11, 0.28);
+      border-color: #fbbf24;
+      color: #fde68a;
+    }
+
+    .live-hud {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .live-hud.idle {
+      background: var(--bg-input);
+      border-color: var(--border);
+      color: var(--text-secondary);
+    }
+    .candidate-btn {
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(96, 165, 250, 0.5);
+      color: #93c5fd;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      cursor: pointer;
+    }
+
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    input[type="text"], input[type="url"] {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    }
+    input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Manual Entry Row */
+    .manual-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .manual-row input {
+      flex: 1;
+    }
+    .btn-secondary {
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn-secondary:hover {
+      border-color: var(--border-hover);
+      background: #222c40;
+    }
+
+    /* Feedback Toast */
+    #toast {
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-top: 10px;
+      min-height: 18px;
+      color: #34d399;
+    }
+    #toast.error {
+      color: #f87171;
+      white-space: pre-wrap;
+    }
+
+    /* Sheet Header & Actions */
+    .sheet-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .sheet-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .count-badge {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-action:hover {
+      border-color: var(--border-hover);
+      background: #232e44;
+    }
+    .btn-action.primary {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: #60a5fa;
+    }
+    .btn-action.primary:hover {
+      background: rgba(59, 130, 246, 0.25);
+    }
+    .btn-action.copied {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #34d399;
+    }
+
+    /* Data Table (Single-Line Fit without Horizontal Scroll) */
+    .table-wrap {
+      overflow-x: hidden;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-input);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 12.5px;
+    }
+    th {
+      background: #101622;
+      color: var(--text-muted);
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    td {
+      padding: 9px 8px;
+      border-bottom: 1px solid #182030;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+    th:nth-child(1), td:nth-child(1) { width: 10%; color: var(--text-muted); }
+    th:nth-child(2), td:nth-child(2) { width: 40%; }
+    th:nth-child(3), td:nth-child(3) { width: 20%; }
+    th:nth-child(4), td:nth-child(4) { width: 22%; text-align: right; }
+    th:nth-child(5), td:nth-child(5) { width: 8%; text-align: right; }
+
+    .row-del-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 4px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .row-del-btn:hover {
+      color: #f87171;
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    @media (max-width: 460px) {
+      body { padding: 12px 10px 32px; }
+      .card { padding: 14px 12px; }
+      table { font-size: 11.5px; }
+      th { padding: 8px 5px; font-size: 10px; letter-spacing: 0.02em; }
+      td { padding: 8px 5px; }
+      .id-pill { font-size: 11px; padding: 2px 5px; }
+      .status-badge { font-size: 10.5px; padding: 2px 6px; }
+      .time-cell { font-size: 11px; }
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    tr.flash {
+      animation: rowFlash 1.4s ease-out;
+    }
+    @keyframes rowFlash {
+      0% { background: rgba(16, 185, 129, 0.22); }
+      100% { background: transparent; }
+    }
+
+    .id-pill {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 600;
+      font-size: 12px;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.22);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .loc-tag {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .st-out {
+      background: rgba(59, 130, 246, 0.14);
+      color: #60a5fa;
+      border: 1px solid rgba(96, 165, 250, 0.25);
+    }
+    .st-in, .st-avail {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.25);
+    }
+    .st-maint {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.25);
+    }
+    .st-audit {
+      background: rgba(168, 85, 247, 0.14);
+      color: #c084fc;
+      border: 1px solid rgba(192, 132, 252, 0.25);
+    }
+    .time-cell {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 28px 12px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7V4h3M17 4h3v3M4 17v3h3M17 20h3v-3"></path>
+            <path d="M7 12h10"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Serial Scanner</h1>
+          <span>Live Serial &amp; QR Reader</span>
+        </div>
+      </div>
+
+      <div class="meta-badges">
+        <span class="pill-meta" id="versionBadge">v1.1</span>
+      </div>
+    </div>
+
+    <!-- Scanner Controls Card -->
+    <div class="card">
+      <!-- Text vs QR Mode Toggle -->
+      <div class="mode-switch" role="tablist" aria-label="Scan mode">
+        <button type="button" class="mode-btn active" id="modeTextBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 7 4 4 20 4 20 7"></polyline>
+            <line x1="9" y1="20" x2="15" y2="20"></line>
+            <line x1="12" y1="4" x2="12" y2="20"></line>
+          </svg>
+          <span>Text Serial</span>
+        </button>
+        <button type="button" class="mode-btn" id="modeQrBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3zM18 18h3v3h-3z"></path>
+          </svg>
+          <span>QR / Barcode</span>
+        </button>
+      </div>
+
+      <div class="scan-row">
+        <button type="button" class="scan-btn" id="toggleScanBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+          <span id="scanBtnLabel">Start Continuous Scan</span>
+        </button>
+
+        <button type="button" class="icon-toggle-btn on" id="soundToggleBtn" title="Toggle scan beep">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" id="soundIcon">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- HD Video + Text Aiming Window -->
+      <div class="scanner-wrap" id="scannerWrap">
+        <div class="video-stage" id="videoStage">
+          <video id="cameraVideo" playsinline autoplay muted></video>
+          <div class="reticle-overlay">
+            <div class="reticle-hint">
+              <span class="hint-pill" id="ocrEngineBadge">Text Serial Mode</span>
+              <div class="cam-tools">
+                <button type="button" class="cam-tool-btn" id="zoomBtn" style="display:none;">2x</button>
+                <button type="button" class="cam-tool-btn" id="torchBtn" style="display:none;">Light</button>
+              </div>
+            </div>
+            <div class="reticle-box" id="reticleBox"></div>
+          </div>
+        </div>
+
+        <div class="live-hud idle" id="liveHud">
+          <span id="hudText">Align printed serial inside box</span>
+          <span id="hudRight">0 scanned</span>
+        </div>
+      </div>
+
+      <div class="manual-row">
+        <input type="text" id="deviceId" placeholder="Or enter serial manually...">
+        <button type="button" class="btn-secondary" id="submitBtn">Add</button>
+      </div>
+
+      <div id="toast"></div>
+    </div>
+
+    <!-- Live Scanned Serials Card -->
+    <div class="card">
+      <div class="sheet-bar">
+        <div class="sheet-title">
+          Scanned Serials
+          <span class="count-badge" id="rowCount">0</span>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn-action primary" id="copyBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="copyBtnLabel">Copy Serials</span>
+          </button>
+          <button type="button" class="btn-action" id="exportCsvBtn">CSV</button>
+          <button type="button" class="btn-action" id="clearBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Serial Number</th>
+              <th>Source</th>
+              <th>Scanned</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="sheetBody">
+            <tr><td colspan="5" class="empty">No serials scanned yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APP_VERSION = "v1.1";
+
+    const STORAGE_KEY_ROWS = "qr_logger_rows_v1";
+    const STORAGE_KEY_SOUND = "qr_logger_sound_on";
+    const STORAGE_KEY_MODE = "qr_logger_scan_mode";
+    const STORAGE_KEY_RULE = "qr_logger_serial_rule";
+
+    // Cooldown on the exact same code while allowing 0ms instant scans of different items
+    const SAME_CODE_COOLDOWN_MS = 3500;
+
+    let mediaStream = null;
+    let videoTrack = null;
+    let isScanning = false;
+    let scanMode = "text"; // "text" or "qr"
+    let activeRule = null; // Optional { prefixes, minDigits, maxDigits } saved locally
+    let scanRows = [];
+
+    // OCR & QR state
+    let ocrWorker = null;
+    let ocrWorkerPromise = null;
+    let ocrBusy = false;
+    let qrTimer = null;
+    let ocrLoopActive = false;
+    let frameCounter = 0;
+
+    // Anti-blur consensus state for printed text
+    let pendingCandidate = "";
+    let pendingCandidateAt = 0;
+
+    let lastScannedCode = "";
+    let lastScannedAt = 0;
+    let sessionScans = 0;
+
+    // Camera hardware extras
+    let torchOn = false;
+    let zoomedIn = false;
+
+    // Sound state
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // Offscreen canvases reused across frames
+    const ocrCanvas = document.createElement('canvas');
+    const ocrCtx = ocrCanvas.getContext('2d', { willReadFrequently: true });
+    const qrCanvas = document.createElement('canvas');
+    const qrCtx = qrCanvas.getContext('2d', { willReadFrequently: true });
+    let nativeBarcodeDetector = null;
+    if ('BarcodeDetector' in window) {
+      try {
+        nativeBarcodeDetector = new BarcodeDetector({
+          formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'upc_a']
+        });
+      } catch (e) {}
+    }
+
+    function safeGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function safeSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
+
+    function initAudio() {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        } catch (e) {}
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playScanBeep() {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        // Triangle wave + sustained envelope projects much louder and clearer on mobile speakers
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1046.5, now);         // C6
+        osc.frequency.setValueAtTime(1396.9, now + 0.055); // F6 rising confirmation tone
+        gain.gain.setValueAtTime(0.55, now);
+        gain.gain.setValueAtTime(0.55, now + 0.115);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.175);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } catch (e) {}
+    }
+
+    function showMessage(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.className = isError ? 'error' : '';
+      el.innerText = msg;
+    }
+
+    function formatFullTime(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString([], {
+        month: 'numeric',
+        day: 'numeric',
+        year: '2-digit',
+        hour: 'numeric',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    }
+
+    function formatCompactTime(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      if (isNaN(d.getTime())) return String(iso);
+      const now = new Date();
+      if (d.toDateString() === now.toDateString()) {
+        return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+        d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function sourceBadgeClass(source) {
+      const s = (source || '').toLowerCase();
+      if (s.includes('qr') || s.includes('code')) return 'st-in';
+      if (s.includes('manual')) return 'st-maint';
+      return 'st-out';
+    }
+
+    function renderSheet(flashTop = false) {
+      const tbody = document.getElementById('sheetBody');
+      document.getElementById('rowCount').innerText = scanRows.length;
+
+      if (scanRows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No serials scanned yet</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      scanRows.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        if (flashTop && idx === 0) tr.className = 'flash';
+
+        const tdNum = document.createElement('td');
+        tdNum.innerText = idx + 1;
+
+        const tdId = document.createElement('td');
+        tdId.title = row.deviceId || '';
+        const idPill = document.createElement('span');
+        idPill.className = 'id-pill';
+        idPill.innerText = row.deviceId || '';
+        tdId.appendChild(idPill);
+
+        const srcLabel = row.source || 'Scan';
+        const tdSource = document.createElement('td');
+        const srcBadge = document.createElement('span');
+        srcBadge.className = 'status-badge ' + sourceBadgeClass(srcLabel);
+        srcBadge.innerText = srcLabel;
+        tdSource.appendChild(srcBadge);
+
+        const tdTime = document.createElement('td');
+        tdTime.className = 'time-cell';
+        tdTime.title = formatFullTime(row.lastScanned);
+        tdTime.innerText = formatCompactTime(row.lastScanned);
+
+        const tdDel = document.createElement('td');
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'row-del-btn';
+        delBtn.title = 'Remove serial';
+        delBtn.innerText = '×';
+        delBtn.addEventListener('click', () => {
+          scanRows.splice(idx, 1);
+          persistRows();
+          renderSheet(false);
+        });
+        tdDel.appendChild(delBtn);
+
+        tr.append(tdNum, tdId, tdSource, tdTime, tdDel);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function persistRows() {
+      safeSet(STORAGE_KEY_ROWS, JSON.stringify(scanRows.slice(0, 500)));
+    }
+
+    function getOcrWhitelist() {
+      if (activeRule && activeRule.prefixes) {
+        return activeRule.prefixes + '0123456789 -';
+      }
+      return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -';
+    }
+
+    async function applyRuleToWorker() {
+      if (!ocrWorker) return;
+      try {
+        await ocrWorker.setParameters({
+          tessedit_char_whitelist: getOcrWhitelist(),
+          tessedit_pageseg_mode: '6'
+        });
+      } catch (e) {}
+    }
+
+    function loadAndApplyHashRule() {
+      const saved = safeGet(STORAGE_KEY_RULE);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.prefixes && (parsed.minDigits || parsed.digits)) {
+            activeRule = {
+              prefixes: parsed.prefixes,
+              minDigits: parsed.minDigits || parsed.digits,
+              maxDigits: parsed.maxDigits || parsed.digits
+            };
+          }
+        } catch (e) {}
+      }
+
+      const rawHash = (window.location.hash || '').trim();
+      if (!rawHash || rawHash === '#') return;
+
+      if (/^#(reset|clear)$/i.test(rawHash)) {
+        activeRule = null;
+        safeSet(STORAGE_KEY_RULE, '');
+        if (history.replaceState) {
+          history.replaceState(null, '', location.pathname + location.search);
+        }
+        applyRuleToWorker();
+        updateModeUI();
+        showMessage('Serial filter reset to default');
+        return;
+      }
+
+      let newRule = null;
+
+      // 1. Obfuscated hex key (#k=...)
+      const km = /^#k=([0-9a-f]{6,40})$/i.exec(rawHash);
+      if (km && km[1].length % 2 === 0) {
+        let decoded = '';
+        for (let i = 0; i < km[1].length; i += 2) {
+          decoded += String.fromCharCode(parseInt(km[1].slice(i, i + 2), 16) ^ 0x5a);
+        }
+        const pm = /^([A-Za-z]{1,12}):(\d{1,2}):(\d{1,2})$/.exec(decoded);
+        if (pm) {
+          const prefixes = Array.from(new Set(pm[1].toUpperCase().split(''))).join('');
+          const minDigits = parseInt(pm[2], 10);
+          const maxDigits = parseInt(pm[3], 10);
+          if (prefixes && minDigits >= 1 && maxDigits >= minDigits && maxDigits <= 20) {
+            newRule = { prefixes, minDigits, maxDigits };
+          }
+        }
+      }
+
+      // 2. Direct range/length shorthand (#AB3-9 or #AB4)
+      if (!newRule) {
+        const m = /^#([A-Za-z]{1,12})-?(\d{1,2})(?:-(\d{1,2}))?$/.exec(rawHash);
+        if (m) {
+          const prefixes = Array.from(new Set(m[1].toUpperCase().split(''))).join('');
+          const minDigits = parseInt(m[2], 10);
+          const maxDigits = m[3] ? parseInt(m[3], 10) : minDigits;
+          if (prefixes && minDigits >= 1 && maxDigits >= minDigits && maxDigits <= 20) {
+            newRule = { prefixes, minDigits, maxDigits };
+          }
+        }
+      }
+
+      if (newRule) {
+        activeRule = newRule;
+        safeSet(STORAGE_KEY_RULE, JSON.stringify(activeRule));
+        // Strip hash from address bar immediately after saving locally
+        if (history.replaceState) {
+          history.replaceState(null, '', location.pathname + location.search);
+        }
+        applyRuleToWorker();
+        updateModeUI();
+        showMessage('Custom serial filter saved on this device');
+      }
+    }
+
+    function updateModeUI() {
+      const isText = (scanMode === 'text');
+      document.getElementById('modeTextBtn').classList.toggle('active', isText);
+      document.getElementById('modeQrBtn').classList.toggle('active', !isText);
+      document.getElementById('reticleBox').classList.toggle('qr-mode', !isText);
+
+      const badge = document.getElementById('ocrEngineBadge');
+      if (badge) {
+        if (!isText) {
+          badge.innerText = 'QR / Barcode Only';
+        } else if (!ocrWorker) {
+          badge.innerText = 'Loading Text OCR...';
+        } else {
+          badge.innerText = activeRule ? 'Text Serial (Filtered)' : 'Text Serial Only';
+        }
+      }
+
+      if (isScanning) {
+        pendingCandidate = "";
+        const hud = document.getElementById('liveHud');
+        if (hud.classList.contains('idle')) {
+          document.getElementById('hudText').innerText = isText
+            ? 'Align printed serial inside box (ignores QR)'
+            : 'Center QR or Barcode inside square (ignores text)';
+        }
+      }
+    }
+
+    function setScanMode(mode) {
+      scanMode = (mode === 'qr') ? 'qr' : 'text';
+      safeSet(STORAGE_KEY_MODE, scanMode);
+      if (scanMode === 'text') ensureOcrWorker().catch(() => {});
+      updateModeUI();
+    }
+
+    // Pre-warm Tesseract OCR worker in background so scanning starts immediately
+    function ensureOcrWorker() {
+      if (ocrWorker) return Promise.resolve(ocrWorker);
+      if (ocrWorkerPromise) return ocrWorkerPromise;
+      if (typeof Tesseract === 'undefined') {
+        return Promise.reject(new Error('OCR library not loaded'));
+      }
+
+      const badge = document.getElementById('ocrEngineBadge');
+      if (badge && scanMode === 'text') badge.innerText = 'Loading Text OCR...';
+
+      ocrWorkerPromise = (async () => {
+        const worker = await Tesseract.createWorker('eng');
+        await worker.setParameters({
+          tessedit_char_whitelist: getOcrWhitelist(),
+          tessedit_pageseg_mode: '6'
+        });
+        ocrWorker = worker;
+        updateModeUI();
+        return worker;
+      })().catch(err => {
+        ocrWorkerPromise = null;
+        if (badge && scanMode === 'text') badge.innerText = 'OCR load error';
+        throw err;
+      });
+
+      return ocrWorkerPromise;
+    }
+
+    // Extract printed serial number matching active filter (if configured) or variable-length alphanumeric tag
+    function extractSerialCode(rawText) {
+      if (!rawText) return null;
+      const cleaned = rawText.toUpperCase().replace(/[\r\n]+/g, ' ');
+
+      if (activeRule && activeRule.prefixes && activeRule.minDigits) {
+        const p = activeRule.prefixes.replace(/[^A-Z]/g, '');
+        const minD = activeRule.minDigits;
+        const maxD = activeRule.maxDigits || minD;
+        const quant = (minD === maxD) ? String(minD) : (minD + ',' + maxD);
+
+        const strictRe = new RegExp('(?:^|[^A-Z0-9])([' + p + '])[ -]?(\\d{' + quant + '})(?=$|[^0-9])');
+        let m = strictRe.exec(cleaned);
+        if (m) return m[1] + m[2];
+
+        const looseRe = new RegExp('(?:^|[^A-Z0-9])([' + p + '])[ -]?([0-9OISBZG]{' + quant + '})(?=$|[^0-9OISBZG])');
+        m = looseRe.exec(cleaned);
+        if (m) {
+          const digits = m[2]
+            .replace(/O/g, '0')
+            .replace(/I/g, '1')
+            .replace(/S/g, '5')
+            .replace(/B/g, '8')
+            .replace(/Z/g, '2')
+            .replace(/G/g, '6');
+          if (new RegExp('^\\d{' + quant + '}$').test(digits)) return m[1] + digits;
+        }
+        return null;
+      }
+
+      // Generic variable-length alphanumeric serials (e.g. U493, A123456, T38503723)
+      const genericRe = /(?:^|[^A-Z0-9])([A-Z]{1,3})[ -]?(\d{2,12})(?=$|[^0-9])/;
+      const gm = genericRe.exec(cleaned);
+      return gm ? (gm[1] + gm[2]) : null;
+    }
+
+    function acceptScannedCode(code, sourceLabel) {
+      const now = Date.now();
+      if (code === lastScannedCode && (now - lastScannedAt) < SAME_CODE_COOLDOWN_MS) {
+        return;
+      }
+      lastScannedCode = code;
+      lastScannedAt = now;
+      pendingCandidate = "";
+
+      if (navigator.vibrate) navigator.vibrate(75);
+      playScanBeep();
+
+      sessionScans++;
+      const stage = document.getElementById('videoStage');
+      const hud = document.getElementById('liveHud');
+      const hudText = document.getElementById('hudText');
+      const hudRight = document.getElementById('hudRight');
+
+      hud.classList.remove('idle');
+      hudText.innerText = '✓ ' + code + (sourceLabel ? ' (' + sourceLabel + ')' : '');
+      hudRight.innerHTML = '';
+      hudRight.innerText = sessionScans + ' scanned';
+
+      stage.classList.add('scan-hit');
+      setTimeout(() => stage.classList.remove('scan-hit'), 380);
+
+      recordScan(code, sourceLabel || 'Scan');
+    }
+
+    function showPendingCandidate(code) {
+      const now = Date.now();
+      if (code === lastScannedCode && (now - lastScannedAt) < SAME_CODE_COOLDOWN_MS) return;
+      const hudText = document.getElementById('hudText');
+      const hudRight = document.getElementById('hudRight');
+      hudText.innerText = 'Confirming ' + code + '...';
+      hudRight.innerHTML = '';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'candidate-btn';
+      btn.innerText = '+ Log ' + code;
+      btn.addEventListener('click', () => acceptScannedCode(code, 'Text'));
+      hudRight.appendChild(btn);
+    }
+
+    // Compute exact video pixel coordinates matching the on-screen reticle box (object-fit: cover)
+    function getReticleVideoCrop(video) {
+      const stage = document.getElementById('videoStage');
+      const box = document.getElementById('reticleBox');
+      const vidW = video.videoWidth;
+      const vidH = video.videoHeight;
+      const stageRect = stage.getBoundingClientRect();
+      const boxRect = box.getBoundingClientRect();
+
+      if (!vidW || !vidH || !stageRect.width || !stageRect.height) return null;
+
+      const scale = Math.max(stageRect.width / vidW, stageRect.height / vidH);
+      const dispW = vidW * scale;
+      const dispH = vidH * scale;
+      const offsetX = (dispW - stageRect.width) / 2;
+      const offsetY = (dispH - stageRect.height) / 2;
+
+      const relLeft = boxRect.left - stageRect.left;
+      const relTop = boxRect.top - stageRect.top;
+
+      const sx = Math.max(0, (relLeft + offsetX) / scale);
+      const sy = Math.max(0, (relTop + offsetY) / scale);
+      const sw = Math.min(vidW - sx, boxRect.width / scale);
+      const sh = Math.min(vidH - sy, boxRect.height / scale);
+
+      return { sx, sy, sw, sh };
+    }
+
+    // Crop aiming window, add white quiet margin, auto-level contrast & handle dark/light labels
+    function prepareOcrCanvas(video, forceInvert) {
+      const crop = getReticleVideoCrop(video);
+      if (!crop || crop.sw < 20 || crop.sh < 10) return false;
+
+      const targetW = 540;
+      const targetH = Math.max(60, Math.round(targetW * (crop.sh / crop.sw)));
+      const pad = 16;
+
+      ocrCanvas.width = targetW + pad * 2;
+      ocrCanvas.height = targetH + pad * 2;
+
+      ocrCtx.fillStyle = '#ffffff';
+      ocrCtx.fillRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+      ocrCtx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, pad, pad, targetW, targetH);
+
+      const imgData = ocrCtx.getImageData(pad, pad, targetW, targetH);
+      const data = imgData.data;
+      const pixelCount = targetW * targetH;
+      const hist = new Uint32Array(256);
+
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = (77 * data[i] + 150 * data[i + 1] + 29 * data[i + 2]) >> 8;
+        data[i] = lum;
+        hist[lum]++;
+      }
+
+      // Find 5th, 50th (median), and 95th percentile luminance
+      let acc = 0;
+      let p5 = 0, p50 = 128, p95 = 255;
+      const t5 = pixelCount * 0.05;
+      const t50 = pixelCount * 0.50;
+      const t95 = pixelCount * 0.95;
+
+      for (let v = 0; v < 256; v++) {
+        const prev = acc;
+        acc += hist[v];
+        if (prev < t5 && acc >= t5) p5 = v;
+        if (prev < t50 && acc >= t50) p50 = v;
+        if (prev < t95 && acc >= t95) { p95 = v; break; }
+      }
+
+      // Auto-invert if background is dark (e.g. white serial number printed on black casing)
+      const shouldInvert = forceInvert ? (p50 >= 110) : (p50 < 110);
+      const range = Math.max(25, p95 - p5);
+
+      for (let i = 0; i < data.length; i += 4) {
+        let norm = ((data[i] - p5) * 255) / range;
+        if (norm < 0) norm = 0;
+        else if (norm > 255) norm = 255;
+        if (shouldInvert) norm = 255 - norm;
+
+        // Crisp S-curve boost so characters separate cleanly from background texture
+        const u = norm / 255;
+        const boosted = Math.round(255 * (u * u * (3 - 2 * u)));
+        data[i] = boosted;
+        data[i + 1] = boosted;
+        data[i + 2] = boosted;
+      }
+
+      ocrCtx.putImageData(imgData, pad, pad);
+      return true;
+    }
+
+    async function runOcrLoop() {
+      const video = document.getElementById('cameraVideo');
+      while (ocrLoopActive && isScanning) {
+        // Strictly run OCR ONLY when mode is 'text'
+        if (scanMode === 'text' && video.readyState >= 2 && video.videoWidth > 0 && !ocrBusy) {
+          ocrBusy = true;
+          try {
+            const worker = await ensureOcrWorker();
+            if (!ocrLoopActive || !isScanning || scanMode !== 'text') break;
+
+            frameCounter++;
+            const forceAltPolarity = (frameCounter % 4 === 0);
+            if (prepareOcrCanvas(video, forceAltPolarity)) {
+              const { data } = await worker.recognize(ocrCanvas);
+              if (!ocrLoopActive || !isScanning || scanMode !== 'text') {
+                ocrBusy = false;
+                continue;
+              }
+
+              const code = extractSerialCode(data.text);
+              if (code) {
+                const now = Date.now();
+                if (data.confidence >= 86 || (pendingCandidate === code && (now - pendingCandidateAt) < 2500)) {
+                  acceptScannedCode(code, 'Text');
+                } else {
+                  pendingCandidate = code;
+                  pendingCandidateAt = now;
+                  showPendingCandidate(code);
+                }
+              }
+            }
+          } catch (e) {
+            // Continue next frame quietly
+          } finally {
+            ocrBusy = false;
+          }
+        }
+        await new Promise(r => setTimeout(r, 75));
+      }
+    }
+
+    async function runFastQrCheck() {
+      // Strictly run QR/Barcode detection ONLY when mode is 'qr'
+      if (!isScanning || scanMode !== 'qr') return;
+      const video = document.getElementById('cameraVideo');
+      if (video.readyState < 2 || !video.videoWidth) return;
+
+      // Crop around the square reticle so nearby barcodes/text outside the square aren't picked up
+      const crop = getReticleVideoCrop(video);
+      if (!crop || crop.sw < 20 || crop.sh < 20) return;
+
+      // Expand crop slightly (15% margin) for QR quiet zone
+      const marginX = crop.sw * 0.15;
+      const marginY = crop.sh * 0.15;
+      const sx = Math.max(0, crop.sx - marginX);
+      const sy = Math.max(0, crop.sy - marginY);
+      const sw = Math.min(video.videoWidth - sx, crop.sw + marginX * 2);
+      const sh = Math.min(video.videoHeight - sy, crop.sh + marginY * 2);
+
+      const targetSize = 320;
+      qrCanvas.width = targetSize;
+      qrCanvas.height = Math.max(120, Math.round(targetSize * (sh / sw)));
+      qrCtx.drawImage(video, sx, sy, sw, sh, 0, 0, qrCanvas.width, qrCanvas.height);
+
+      // 1. Hardware BarcodeDetector on cropped square (QR + 1D barcodes)
+      if (nativeBarcodeDetector) {
+        try {
+          const codes = await nativeBarcodeDetector.detect(qrCanvas);
+          if (codes && codes.length > 0 && codes[0].rawValue && scanMode === 'qr') {
+            acceptScannedCode(codes[0].rawValue.trim(), 'Code');
+            return;
+          }
+        } catch (e) {}
+      }
+
+      // 2. Universal jsQR pass on cropped square (works on iOS Safari & all browsers)
+      if (typeof jsQR !== 'undefined') {
+        const img = qrCtx.getImageData(0, 0, qrCanvas.width, qrCanvas.height);
+        const qr = jsQR(img.data, qrCanvas.width, qrCanvas.height, { inversionAttempts: 'attemptBoth' });
+        if (qr && qr.data && qr.data.trim() && scanMode === 'qr') {
+          acceptScannedCode(qr.data.trim(), 'QR');
+        }
+      }
+    }
+
+    function setupCameraHardwareButtons(track) {
+      const torchBtn = document.getElementById('torchBtn');
+      const zoomBtn = document.getElementById('zoomBtn');
+      torchBtn.style.display = 'none';
+      zoomBtn.style.display = 'none';
+      torchBtn.classList.remove('active');
+      zoomBtn.classList.remove('active');
+      torchOn = false;
+      zoomedIn = false;
+
+      if (!track || typeof track.getCapabilities !== 'function') return;
+      try {
+        const caps = track.getCapabilities();
+        if (caps.torch) {
+          torchBtn.style.display = 'inline-block';
+        }
+        if (caps.zoom && caps.zoom.max >= 1.8) {
+          zoomBtn.style.display = 'inline-block';
+        }
+      } catch (e) {}
+    }
+
+    async function toggleScanner() {
+      const wrap = document.getElementById('scannerWrap');
+      const btn = document.getElementById('toggleScanBtn');
+      const label = document.getElementById('scanBtnLabel');
+      const video = document.getElementById('cameraVideo');
+      showMessage('');
+
+      if (isScanning) {
+        stopScanner();
+        return;
+      }
+
+      if (window.top !== window.self) {
+        showMessage('Open via the GitHub Pages HTTPS link (Apps Script iframes block live video).', true);
+        return;
+      }
+
+      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showMessage('Live camera requires an https:// URL.', true);
+        return;
+      }
+
+      initAudio();
+      ensureOcrWorker().catch(() => {});
+
+      sessionScans = 0;
+      lastScannedCode = "";
+      lastScannedAt = 0;
+      pendingCandidate = "";
+      document.getElementById('liveHud').className = 'live-hud idle';
+      document.getElementById('hudText').innerText = (scanMode === 'text')
+        ? 'Align printed serial inside box (ignores QR)'
+        : 'Center QR or Barcode inside square (ignores text)';
+      document.getElementById('hudRight').innerText = '0 scanned';
+      updateModeUI();
+
+      wrap.classList.add('open');
+      label.innerText = 'Done Scanning (Close Camera)';
+      btn.classList.add('active');
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          }
+        });
+
+        video.srcObject = mediaStream;
+        await video.play();
+
+        videoTrack = mediaStream.getVideoTracks()[0] || null;
+        setupCameraHardwareButtons(videoTrack);
+
+        isScanning = true;
+        ocrLoopActive = true;
+        runOcrLoop();
+        qrTimer = setInterval(runFastQrCheck, 160);
+      } catch (err) {
+        showMessage('Camera error: ' + err, true);
+        stopScanner();
+      }
+    }
+
+    function stopScanner() {
+      isScanning = false;
+      ocrLoopActive = false;
+      if (qrTimer) {
+        clearInterval(qrTimer);
+        qrTimer = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      videoTrack = null;
+      const video = document.getElementById('cameraVideo');
+      video.srcObject = null;
+
+      document.getElementById('scannerWrap').classList.remove('open');
+      const btn = document.getElementById('toggleScanBtn');
+      document.getElementById('scanBtnLabel').innerText = 'Start Continuous Scan';
+      btn.classList.remove('active');
+    }
+
+    function recordScan(rawDeviceId, sourceLabel = 'Manual') {
+      const input = document.getElementById('deviceId');
+      const deviceId = (rawDeviceId !== undefined ? rawDeviceId : input.value).trim();
+      if (!deviceId) {
+        input.focus();
+        return;
+      }
+
+      const entry = {
+        deviceId: deviceId,
+        source: sourceLabel,
+        lastScanned: new Date().toISOString()
+      };
+
+      const existingIdx = scanRows.findIndex(r => r.deviceId === deviceId);
+      if (existingIdx !== -1) scanRows.splice(existingIdx, 1);
+      scanRows.unshift(entry);
+      persistRows();
+      renderSheet(true);
+      if (rawDeviceId === undefined) input.value = '';
+      showMessage('Logged ' + deviceId);
+    }
+
+    async function copySheetToClipboard() {
+      if (scanRows.length === 0) {
+        showMessage('No serials to copy yet.', true);
+        return;
+      }
+
+      // Copy ONLY the device serial numbers as a clean vertical list (one per line)
+      const serialList = scanRows
+        .map(r => String(r.deviceId || '').trim())
+        .filter(Boolean)
+        .join('\n');
+
+      let copied = false;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(serialList);
+          copied = true;
+        } catch (e) {}
+      }
+
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = serialList;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { copied = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      if (copied) {
+        const btn = document.getElementById('copyBtn');
+        const lbl = document.getElementById('copyBtnLabel');
+        lbl.innerText = 'Copied!';
+        btn.classList.add('copied');
+        showMessage('Copied ' + scanRows.length + ' serial(s) to clipboard');
+        setTimeout(() => {
+          lbl.innerText = 'Copy Serials';
+          btn.classList.remove('copied');
+        }, 2000);
+      } else {
+        showMessage('Could not access clipboard.', true);
+      }
+    }
+
+    function exportCsv() {
+      if (scanRows.length === 0) return;
+      const header = ['Serial Number', 'Source', 'Last Scanned'];
+      const lines = [header.join(',')];
+      scanRows.forEach(r => {
+        const vals = [r.deviceId, r.source || 'Scan', formatFullTime(r.lastScanned)]
+          .map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"');
+        lines.push(vals.join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'scanned-serials.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderSoundButton() {
+      const btn = document.getElementById('soundToggleBtn');
+      const icon = document.getElementById('soundIcon');
+      if (soundEnabled) {
+        btn.classList.add('on');
+        icon.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+      } else {
+        btn.classList.remove('on');
+        icon.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>';
+      }
+    }
+
+    (function init() {
+      document.getElementById('versionBadge').innerText = APP_VERSION;
+
+      loadAndApplyHashRule();
+      window.addEventListener('hashchange', loadAndApplyHashRule);
+
+      const savedMode = safeGet(STORAGE_KEY_MODE);
+      scanMode = (savedMode === 'qr') ? 'qr' : 'text';
+      updateModeUI();
+
+      document.getElementById('modeTextBtn').addEventListener('click', () => setScanMode('text'));
+      document.getElementById('modeQrBtn').addEventListener('click', () => setScanMode('qr'));
+
+      // Start warming OCR engine right away in the background
+      setTimeout(() => ensureOcrWorker().catch(() => {}), 300);
+
+      soundEnabled = safeGet(STORAGE_KEY_SOUND) !== 'false';
+      renderSoundButton();
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        safeSet(STORAGE_KEY_SOUND, String(soundEnabled));
+        renderSoundButton();
+        if (soundEnabled) {
+          initAudio();
+          playScanBeep();
+        }
+      });
+
+      document.getElementById('torchBtn').addEventListener('click', async () => {
+        if (!videoTrack) return;
+        torchOn = !torchOn;
+        try {
+          await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+          document.getElementById('torchBtn').classList.toggle('active', torchOn);
+        } catch (e) { torchOn = false; }
+      });
+
+      document.getElementById('zoomBtn').addEventListener('click', async () => {
+        if (!videoTrack) return;
+        zoomedIn = !zoomedIn;
+        try {
+          const caps = videoTrack.getCapabilities();
+          const targetZoom = zoomedIn ? Math.min(2.0, caps.zoom.max) : (caps.zoom.min || 1.0);
+          await videoTrack.applyConstraints({ advanced: [{ zoom: targetZoom }] });
+          document.getElementById('zoomBtn').classList.toggle('active', zoomedIn);
+        } catch (e) { zoomedIn = false; }
+      });
+
+      const savedRows = safeGet(STORAGE_KEY_ROWS);
+      if (savedRows) {
+        try { scanRows = JSON.parse(savedRows) || []; } catch (e) { scanRows = []; }
+      }
+      renderSheet(false);
+
+      document.getElementById('toggleScanBtn').addEventListener('click', toggleScanner);
+      document.getElementById('submitBtn').addEventListener('click', () => recordScan());
+      document.getElementById('deviceId').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') recordScan();
+      });
+      document.getElementById('copyBtn').addEventListener('click', copySheetToClipboard);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+      document.getElementById('clearBtn').addEventListener('click', () => {
+        if (scanRows.length === 0 || confirm('Clear all rows from this device?')) {
+          scanRows = [];
+          persistRows();
+          renderSheet(false);
+          showMessage('');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
